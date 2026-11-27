@@ -1,0 +1,497 @@
+<meta charset="utf-8">
+<title>West Coast Tides</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: tide-table booklet — station + "now" up top, the day's curve, then the week's table. */
+:root {
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+/*PALETTES*/
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.brand h1 { font-family: var(--display); font-weight: 700; font-size: 2.2rem; letter-spacing: 0.01em; line-height: 1; margin: 0; text-wrap: balance; }
+.brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, input[type="date"] {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-height: 38px;
+}
+#station { max-width: 100%; }
+.btn {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; min-height: 38px; cursor: pointer;
+}
+.btn:hover { border-color: var(--water); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { background: var(--panel); border: 0; padding: 7px 10px; min-height: 36px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--water); color: var(--panel); }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+
+.now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 24px; align-items: end; }
+@media (max-width: 560px) { .now { grid-template-columns: minmax(0, 1fr); } }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.big { font-family: var(--display); font-weight: 600; font-size: 4.2rem; line-height: 0.95; }
+.big small { font-size: 1.6rem; font-weight: 500; color: var(--muted); margin-left: 4px; }
+.trend { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--water); }
+.trend.falling { color: var(--sand); }
+.nexts { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.next b { font-family: var(--display); font-size: 1.5rem; font-weight: 600; display: block; line-height: 1.1; }
+.next span { color: var(--muted); font-size: 0.88rem; }
+
+.dayhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.dayhead h2 { font-family: var(--display); font-weight: 600; font-size: 1.6rem; margin: 0; }
+.dayhead .meta { color: var(--muted); font-size: 0.88rem; display: flex; gap: 14px; flex-wrap: wrap; }
+.chartbox { position: relative; width: 100%; }
+#chart { display: block; width: 100%; touch-action: pan-y; }
+#chart text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+#chart .lbl { fill: var(--ink); font-size: 11.5px; }
+#chart .lbl-h { font-weight: 500; }
+#readout {
+  position: absolute; top: 4px; right: 4px; font-family: var(--mono); font-size: 12px; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; pointer-events: none;
+}
+
+.map svg { width: 100%; max-width: 240px; height: auto; display: block; margin: 0 auto; }
+.map .dot { fill: var(--panel); stroke: var(--water); stroke-width: 1.5; cursor: pointer; }
+.map .dot:hover { fill: var(--water-soft); }
+.map .dot.on { fill: var(--water); stroke: var(--ink); }
+.map text { font-family: var(--body); font-size: 10px; fill: var(--muted); }
+.map .st { font-family: var(--display); font-size: 13px; letter-spacing: 0.08em; fill: var(--muted); opacity: 0.7; }
+.map .sel { fill: var(--ink); font-weight: 600; font-size: 11px; }
+.map p { margin: 8px 0 0; font-size: 0.82rem; color: var(--muted); }
+
+.week { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 420px; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--water-soft); }
+tbody tr.cur { box-shadow: inset 3px 0 0 var(--water); }
+.d1 { font-weight: 600; white-space: nowrap; }
+.d2 { color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+.tides { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+.chip.h { border-color: var(--water); }
+.chip.minus { background: var(--sand-soft); border-color: var(--sand); }
+.chip i { font-style: normal; color: var(--muted); margin-right: 4px; }
+.sun { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.moon { font-size: 0.8rem; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.82rem; color: var(--muted); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+.legend .lm::before { background: var(--sand-soft); border-color: var(--sand); }
+.legend .ln::before { background: var(--night); }
+
+footer { color: var(--muted); font-size: 0.82rem; max-width: 70ch; }
+footer p { margin: 4px 0; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>West Coast Tides</h1>
+      <p>Tide predictions for 25 NOAA stations from Puget Sound to San Diego. Pacific time.</p>
+    </div>
+    <div class="controls">
+      <label class="eyebrow" for="station" style="position:absolute;left:-9999px">Station</label>
+      <select id="station"></select>
+      <div class="seg" role="group" aria-label="Light or dark">
+        <button id="m-auto" data-mode="auto">Auto</button><button id="m-light" data-mode="light">Light</button><button id="m-dark" data-mode="dark">Dark</button>
+      </div>
+      <div class="seg" role="group" aria-label="Units">
+        <button id="u-ft" aria-pressed="true">ft</button><button id="u-m" aria-pressed="false">m</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div style="display:grid;gap:16px;min-width:0">
+      <section class="panel now" aria-live="polite">
+        <div>
+          <div class="eyebrow" id="now-label">Now</div>
+          <div class="big num" id="now-h">–</div>
+          <div class="trend" id="now-trend"></div>
+        </div>
+        <div class="nexts" id="nexts"></div>
+      </section>
+
+      <section class="panel">
+        <div class="dayhead">
+          <h2 id="day-title">–</h2>
+          <div class="controls">
+            <button class="btn" id="prev" aria-label="Previous day">‹</button>
+            <input type="date" id="date" aria-label="Date">
+            <button class="btn" id="next" aria-label="Next day">›</button>
+            <button class="btn" id="today">Today</button>
+          </div>
+        </div>
+        <div class="dayhead"><div class="meta" id="day-meta"></div></div>
+        <div class="chartbox">
+          <svg id="chart" role="img" aria-label="Tide height through the day"></svg>
+          <div id="readout" hidden></div>
+        </div>
+        <div class="legend"><span class="ln">Night</span><span class="lm">Below MLLW (minus tide)</span></div>
+      </section>
+    </div>
+
+    <aside class="panel map">
+      <div class="eyebrow">Stations</div>
+      <svg id="map" role="group" aria-label="Station map"></svg>
+      <p>Tap a dot to switch stations.</p>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <div class="dayhead"><h2>Next 7 days</h2><div class="meta">Heights above mean lower low water (MLLW)</div></div>
+    <div class="week"><table>
+      <thead><tr><th>Day</th><th>High and low tides</th><th>Sun</th><th>Moon</th></tr></thead>
+      <tbody id="week"></tbody>
+    </table></div>
+  </section>
+
+  <footer>
+    <p>Computed in your browser from NOAA CO-OPS harmonic constants (37 tidal constituents per station) with the standard Schureman method. Checked against NOAA's published December 2026 predictions: high and low tide times within a few minutes and heights within about an inch.</p>
+    <p>These are astronomical predictions. Wind, river flow and air pressure move the real water. Not for navigation.</p>
+  </footer>
+</div>
+
+<script>
+const STATIONS = /*DATA*/;
+/*TIDE*/
+
+const TZ = "America/Los_Angeles";
+const HOUR = 3600000, DAY = 86400000;
+const $ = (id) => document.getElementById(id);
+const fmt = (opts) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...opts });
+const fTime = fmt({ hour: "numeric", minute: "2-digit" });
+const fHour = fmt({ hour: "numeric" });
+const fDay = fmt({ weekday: "long", month: "long", day: "numeric" });
+const fWk = fmt({ weekday: "short" });
+const fMd = fmt({ month: "short", day: "numeric" });
+const fParts = fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+STATIONS.sort((a, b) => b.lat - a.lat);
+let st = STATIONS.find((s) => s.id === store.get("tide-station")) || STATIONS.find((s) => s.id === "9414290");
+let unit = store.get("tide-unit") === "m" ? "m" : "ft";
+let pred, predId;
+let day; // {y, m, d}
+
+function getPred() {
+  if (predId !== st.id) { pred = makePredictor(st, Date.now()); predId = st.id; }
+  return pred;
+}
+const conv = (ft) => (unit === "m" ? ft * 0.3048 : ft);
+const hStr = (ft, d = 1) => conv(ft).toFixed(unit === "m" ? 2 : d) + " " + unit;
+const short = (ms) => fTime.format(ms).replace(" AM", "a").replace(" PM", "p");
+
+// Pacific-time calendar helpers.
+function ptParts(ms) {
+  const p = Object.fromEntries(fParts.formatToParts(ms).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour };
+}
+function ptMidnight({ y, m, d }) {
+  for (const off of [8, 7, 9, 6]) {
+    const t = Date.UTC(y, m - 1, d, off);
+    const p = ptParts(t);
+    if (p.h === 0 && p.d === d) return t;
+  }
+  return Date.UTC(y, m - 1, d, 8);
+}
+function addDays({ y, m, d }, n) {
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+}
+const dayRange = (dd) => [ptMidnight(dd), ptMidnight(addDays(dd, 1))];
+const iso = ({ y, m, d }) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const sameDay = (a, b) => a.y === b.y && a.m === b.m && a.d === b.d;
+
+// Sunrise and sunset (sunrise equation, good to a minute or two).
+function sunTimes({ y, m, d }, lat, lng) {
+  const r = Math.PI / 180;
+  const n = (Date.UTC(y, m - 1, d, 12) - Date.UTC(2000, 0, 1, 12)) / DAY;
+  const J = n - lng / 360;
+  const M = (357.5291 + 0.98560028 * J) % 360;
+  const C = 1.9148 * Math.sin(M * r) + 0.02 * Math.sin(2 * M * r) + 0.0003 * Math.sin(3 * M * r);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const Jt = 2451545 + J + 0.0053 * Math.sin(M * r) - 0.0069 * Math.sin(2 * L * r);
+  const dec = Math.asin(Math.sin(L * r) * Math.sin(23.4397 * r));
+  const cw = (Math.sin(-0.833 * r) - Math.sin(lat * r) * Math.sin(dec)) / (Math.cos(lat * r) * Math.cos(dec));
+  const w = Math.acos(Math.max(-1, Math.min(1, cw))) / r;
+  const toMs = (jd) => (jd - 2440587.5) * DAY;
+  return { rise: toMs(Jt - w / 360), set: toMs(Jt + w / 360) };
+}
+
+// Main moon phases that fall inside a time range.
+const SYN = 29.530588853, NEW0 = Date.UTC(2000, 0, 6, 18, 14);
+function moonPhaseIn(a, b) {
+  const names = ["New moon", "First quarter", "Full moon", "Last quarter"];
+  const k0 = Math.floor(((a - NEW0) / DAY / SYN) * 4);
+  for (let k = k0; k <= k0 + 2; k++) {
+    const t = NEW0 + (k / 4) * SYN * DAY;
+    if (t >= a && t < b) return { name: names[((k % 4) + 4) % 4], t };
+  }
+  return null;
+}
+
+function fillStations() {
+  const sel = $("station");
+  const states = { WA: "Washington", OR: "Oregon", CA: "California" };
+  sel.innerHTML = Object.entries(states).map(([k, v]) =>
+    `<optgroup label="${v}">` + STATIONS.filter((s) => s.state === k)
+      .map((s) => `<option value="${s.id}">${s.name}</option>`).join("") + "</optgroup>").join("");
+  sel.value = st.id;
+}
+
+function drawMap() {
+  const svg = $("map");
+  const W = 220, H = 380, lat0 = 32.4, lat1 = 48.9, lng0 = -125.2, lng1 = -116.9;
+  const kx = Math.cos(41 * Math.PI / 180);
+  const sx = (W - 20) / ((lng1 - lng0) * kx), sy = (H - 20) / (lat1 - lat0);
+  const sc = Math.min(sx, sy);
+  const X = (lng) => 10 + (lng - lng0) * kx * sc, Y = (lat) => 10 + (lat1 - lat) * sc;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Math.round(Y(lat0) + 10)}`);
+  let s = "";
+  // State lines at 46.26 (WA/OR, Columbia mouth) and 42.0 (OR/CA).
+  for (const [lat, a, b] of [[46.26, "WA", "OR"], [42, "OR", "CA"]]) {
+    s += `<line x1="${X(-124.6)}" x2="${W - 6}" y1="${Y(lat)}" y2="${Y(lat)}" stroke="var(--line)" stroke-dasharray="3 4"/>`;
+  }
+  s += `<text class="st" x="${W - 8}" y="${Y(47.6)}" text-anchor="end">WA</text>`;
+  s += `<text class="st" x="${W - 8}" y="${Y(44.2)}" text-anchor="end">OR</text>`;
+  s += `<text class="st" x="${W - 8}" y="${Y(36.5)}" text-anchor="end">CA</text>`;
+  for (const p of STATIONS) {
+    s += `<circle class="dot${p.id === st.id ? " on" : ""}" data-id="${p.id}" cx="${X(p.lng).toFixed(1)}" cy="${Y(p.lat).toFixed(1)}" r="${p.id === st.id ? 6 : 4.5}" tabindex="0" role="button" aria-label="${p.name}"><title>${p.name}, ${p.state}</title></circle>`;
+  }
+  const x = X(st.lng), y = Y(st.lat);
+  const right = x < W / 2 + 10;
+  s += `<text class="sel" x="${right ? x + 10 : x - 10}" y="${y + 4}" text-anchor="${right ? "start" : "end"}">${st.name}</text>`;
+  svg.innerHTML = s;
+}
+
+function setStation(id) {
+  st = STATIONS.find((s) => s.id === id) || st;
+  store.set("tide-station", st.id);
+  $("station").value = st.id;
+  drawMap();
+  renderAll();
+}
+
+function renderNow() {
+  const p = getPred(), now = Date.now();
+  const h = p(now), trendUp = p(now + 10 * 60000) > h;
+  $("now-label").textContent = `Now at ${st.name}, ${fTime.format(now)}`;
+  $("now-h").innerHTML = `${conv(h).toFixed(unit === "m" ? 2 : 1)}<small>${unit}</small>`;
+  const t = $("now-trend");
+  t.className = "trend" + (trendUp ? "" : " falling");
+  t.textContent = trendUp ? "▲ Rising" : "▼ Falling";
+  const ex = extremes(p, now, now + 30 * HOUR).filter((e) => e.t > now).slice(0, 3);
+  $("nexts").innerHTML = ex.map((e) => {
+    const mins = Math.round((e.t - now) / 60000);
+    const inStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
+    return `<div class="next"><div class="eyebrow">${e.high ? "High" : "Low"} tide</div><b class="num">${short(e.t)} · ${hStr(e.v)}</b><span>in ${inStr}</span></div>`;
+  }).join("");
+}
+
+let chartState = null;
+function renderDay() {
+  const p = getPred();
+  const [t0, t1] = dayRange(day);
+  $("date").value = iso(day);
+  const todayP = ptParts(Date.now());
+  const isToday = sameDay(day, todayP);
+  $("day-title").textContent = (isToday ? "Today, " : "") + fDay.format(t0 + 12 * HOUR);
+  const sun = sunTimes(day, st.lat, st.lng);
+  const ex = extremes(p, t0, t1).filter((e) => e.t >= t0 && e.t < t1);
+  const hi = ex.filter((e) => e.high), lo = ex.filter((e) => !e.high);
+  const range = hi.length && lo.length ? Math.max(...hi.map((e) => e.v)) - Math.min(...lo.map((e) => e.v)) : 0;
+  const moon = moonPhaseIn(t0, t1);
+  $("day-meta").innerHTML = [
+    `Sunrise ${short(sun.rise)}`, `Sunset ${short(sun.set)}`, `Range ${hStr(range)}`,
+    moon ? `${moon.name} ${short(moon.t)}` : "",
+  ].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+
+  // Sample the curve every 10 minutes, plus the night before/after for shading.
+  const pts = [];
+  for (let t = t0; t <= t1; t += 10 * 60000) pts.push([t, p(t)]);
+  chartState = { t0, t1, p, pts, ex, sun, isToday };
+  drawChart();
+}
+
+function drawChart() {
+  const { t0, t1, pts, ex, sun, isToday } = chartState;
+  const svg = $("chart");
+  const W = Math.max(300, svg.parentElement.clientWidth);
+  const H = W < 560 ? 230 : 280;
+  const pl = 38, pr = 10, pt = 30, pb = 26;
+  const vals = pts.map((q) => conv(q[1]));
+  const step = unit === "m" ? 0.5 : 2;
+  let lo = Math.floor(Math.min(0, ...vals) / step) * step, hi = Math.ceil(Math.max(...vals) / step) * step;
+  if (hi - Math.max(...vals) < step * 0.25) hi += step; // room for high-tide labels
+  if (Math.min(...vals) - lo < step * 0.25) lo -= step;
+  const X = (t) => pl + ((t - t0) / (t1 - t0)) * (W - pl - pr);
+  const Y = (v) => pt + ((hi - v) / (hi - lo)) * (H - pt - pb);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", H);
+  let s = "";
+  // Night bands.
+  const nb = (a, b) => b > a ? `<rect x="${X(a)}" y="${pt}" width="${X(b) - X(a)}" height="${H - pt - pb}" fill="var(--night)"/>` : "";
+  s += nb(t0, Math.min(sun.rise, t1)) + nb(Math.max(sun.set, t0), t1);
+  // Grid and y labels.
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    const y = Y(v);
+    s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="var(--line)" ${v === 0 ? "" : 'stroke-dasharray="2 4"'}/>`;
+    s += `<text x="${pl - 6}" y="${y + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+  }
+  s += `<text x="${pl - 6}" y="${pt - 14}" text-anchor="end">${unit}</text>`;
+  // Hour ticks every 3 hours (Pacific time).
+  for (let t = t0; t < t1 + 1; t += HOUR) {
+    const hr = ptParts(t).h;
+    if (hr % 3) continue;
+    const lab = hr === 0 ? "12a" : hr === 12 ? "noon" : hr < 12 ? hr + "a" : hr - 12 + "p";
+    s += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
+  }
+  // Water: area above zero in water color, below zero in sand.
+  const line = pts.map((q, i) => `${i ? "L" : "M"}${X(q[0]).toFixed(1)},${Y(conv(q[1])).toFixed(1)}`).join("");
+  const area = `${line}L${X(t1)},${Y(lo)}L${X(t0)},${Y(lo)}Z`;
+  const y0 = Y(0);
+  s += `<defs><clipPath id="above"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="below"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath></defs>`;
+  s += `<path d="${area}" fill="var(--water-soft)" clip-path="url(#above)"/>`;
+  s += `<path d="${area}" fill="var(--water-soft)" clip-path="url(#below)" opacity="0"/>`;
+  // Sand fill only between the curve and zero where the tide is negative.
+  s += `<path d="${line}L${X(t1)},${y0}L${X(t0)},${y0}Z" fill="var(--sand-soft)" clip-path="url(#below)"/>`;
+  s += `<path d="${line}" fill="none" stroke="var(--water)" stroke-width="2.25" stroke-linejoin="round"/>`;
+  // Highs and lows.
+  for (const e of ex) {
+    const x = X(e.t), y = Y(conv(e.v));
+    const anchor = x < pl + 30 ? "start" : x > W - pr - 30 ? "end" : "middle";
+    const ty = e.high ? y - 16 : y + 18;
+    s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${e.v < 0 ? "var(--sand)" : "var(--water)"}"/>`;
+    s += `<text class="lbl lbl-h" x="${x}" y="${ty}" text-anchor="${anchor}">${short(e.t)}</text>`;
+    s += `<text class="lbl" x="${x}" y="${ty + (e.high ? 12 : 12)}" text-anchor="${anchor}" style="fill:var(--muted)">${hStr(e.v)}</text>`;
+  }
+  // Now marker.
+  if (isToday) {
+    const now = Date.now(), x = X(now), y = Y(conv(chartState.p(now)));
+    s += `<line x1="${x}" x2="${x}" y1="${pt}" y2="${H - pb}" stroke="var(--ink)" stroke-width="1" opacity="0.5"/>`;
+    s += `<circle cx="${x}" cy="${y}" r="5" fill="var(--panel)" stroke="var(--ink)" stroke-width="2"/>`;
+  }
+  s += `<g id="hover" style="display:none"><line id="hv-l" y1="${pt}" y2="${H - pb}" stroke="var(--water)" stroke-dasharray="3 3"/><circle id="hv-c" r="4" fill="var(--water)"/></g>`;
+  svg.innerHTML = s;
+  chartState.X = X; chartState.Y = Y; chartState.W = W; chartState.pl = pl; chartState.pr = pr;
+}
+
+function hover(ev) {
+  if (!chartState || !chartState.X) return;
+  const svg = $("chart"), r = svg.getBoundingClientRect();
+  const x = ((ev.clientX - r.left) / r.width) * chartState.W;
+  const { t0, t1, pl, pr, W } = chartState;
+  if (x < pl || x > W - pr) return unhover();
+  const t = t0 + ((x - pl) / (W - pl - pr)) * (t1 - t0);
+  const v = chartState.p(t);
+  const g = $("hover");
+  g.style.display = "";
+  $("hv-l").setAttribute("x1", x); $("hv-l").setAttribute("x2", x);
+  $("hv-c").setAttribute("cx", x); $("hv-c").setAttribute("cy", chartState.Y(conv(v)));
+  const ro = $("readout");
+  ro.hidden = false;
+  ro.textContent = `${fTime.format(t)} · ${hStr(v, 2)}`;
+}
+function unhover() {
+  const g = $("hover"); if (g) g.style.display = "none";
+  $("readout").hidden = true;
+}
+
+function renderWeek() {
+  const p = getPred();
+  const today = ptParts(Date.now());
+  let rows = "";
+  for (let i = 0; i < 7; i++) {
+    const dd = addDays(day, i);
+    const [a, b] = dayRange(dd);
+    const ex = extremes(p, a, b).filter((e) => e.t >= a && e.t < b);
+    const sun = sunTimes(dd, st.lat, st.lng);
+    const moon = moonPhaseIn(a, b);
+    const chips = ex.map((e) =>
+      `<span class="chip${e.high ? " h" : ""}${e.v < 0 ? " minus" : ""}"><i>${e.high ? "H" : "L"}</i>${short(e.t)} ${hStr(e.v)}</span>`).join("");
+    const label = sameDay(dd, today) ? "Today" : fWk.format(a + 12 * HOUR);
+    rows += `<tr data-d="${iso(dd)}" class="${i === 0 ? "cur" : ""}" tabindex="0">
+      <td><div class="d1">${label}</div><div class="d2">${fMd.format(a + 12 * HOUR)}</div></td>
+      <td><div class="tides">${chips}</div></td>
+      <td class="sun">↑ ${short(sun.rise)}<br>↓ ${short(sun.set)}</td>
+      <td class="moon">${moon ? moon.name : ""}</td></tr>`;
+  }
+  $("week").innerHTML = rows;
+}
+
+function renderAll() { renderNow(); renderDay(); renderWeek(); }
+function setDay(dd) { day = dd; renderDay(); renderWeek(); }
+function setUnit(u) {
+  unit = u; store.set("tide-unit", u);
+  $("u-ft").setAttribute("aria-pressed", u === "ft"); $("u-m").setAttribute("aria-pressed", u === "m");
+  renderAll();
+}
+
+
+// Light/dark: Auto follows the device (or the viewer's own theme setting).
+const hostTheme = document.documentElement.dataset.theme || "";
+let mode = ["light", "dark"].includes(store.get("tide-mode")) ? store.get("tide-mode") : "auto";
+function setMode(m) {
+  mode = m; store.set("tide-mode", m);
+  const root = document.documentElement;
+  if (m === "auto") { if (hostTheme) root.dataset.theme = hostTheme; else delete root.dataset.theme; }
+  else root.dataset.theme = m;
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", b.dataset.mode === m);
+}
+for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
+setMode(mode);
+
+fillStations();
+day = ptParts(Date.now());
+drawMap();
+setUnit(unit);
+
+$("station").addEventListener("change", (e) => setStation(e.target.value));
+$("map").addEventListener("click", (e) => { const id = e.target.closest(".dot")?.dataset.id; if (id) setStation(id); });
+$("map").addEventListener("keydown", (e) => {
+  const id = e.target.closest(".dot")?.dataset.id;
+  if (id && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setStation(id); }
+});
+$("prev").addEventListener("click", () => setDay(addDays(day, -1)));
+$("next").addEventListener("click", () => setDay(addDays(day, 1)));
+$("today").addEventListener("click", () => setDay(ptParts(Date.now())));
+$("date").addEventListener("change", (e) => {
+  const [y, m, d] = e.target.value.split("-").map(Number);
+  if (y && m && d) setDay({ y, m, d });
+});
+$("u-ft").addEventListener("click", () => setUnit("ft"));
+$("u-m").addEventListener("click", () => setUnit("m"));
+$("week").addEventListener("click", (e) => {
+  const d = e.target.closest("tr")?.dataset.d; if (!d) return;
+  const [y, m, dd] = d.split("-").map(Number); day = { y, m, d: dd }; renderDay();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("week").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.closest("tr")?.click(); });
+$("chart").addEventListener("pointermove", hover);
+$("chart").addEventListener("pointerleave", unhover);
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawChart, 100); });
+setInterval(() => { renderNow(); if (chartState?.isToday) drawChart(); }, 60000);
+</script>
