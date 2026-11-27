@@ -1,6 +1,6 @@
 # West Coast Tides
 
-Tide predictions for 25 NOAA stations from Puget Sound to San Diego, computed in the browser
+Tide predictions for 26 NOAA stations from Puget Sound to San Diego, computed in the browser
 from NOAA CO-OPS harmonic constants (Schureman method). One self-contained HTML page.
 
 App (installable, works offline): https://chromeo.github.io/west-coast-tides/
@@ -9,6 +9,7 @@ Also on claude.ai: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo
 
 - `page.html`: the page source, with placeholders for the palettes, data and tide code.
 - `tide.js`: the prediction math (also loads in Node for checks).
+- `data/puget-sound-stations.md`: every NOAA tide station in Puget Sound and the San Juans.
 - `data/stations.json`: station harmonic constants and datums from NOAA.
 - `build.py`: makes `west-coast-tides.html` and the `docs/` site (GitHub Pages) and holds the colors (Pacific Deep, light and dark). Run `python3 build.py`.
 - `sw.template.js`: the offline service worker; the build stamps its cache name.

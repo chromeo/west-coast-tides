@@ -1,7 +1,7 @@
 {
   "name": "West Coast Tides",
   "short_name": "Tides",
-  "description": "Tide predictions for 25 NOAA stations from Puget Sound to San Diego. Works offline.",
+  "description": "Tide predictions for 26 NOAA stations from Puget Sound to San Diego. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
