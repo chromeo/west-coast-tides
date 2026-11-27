@@ -149,4 +149,49 @@ function extremes(pred, fromMs, toMs) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { makePredictor, extremes, astro, nodal, C };
+// A station model: call it with a time for the height, and .extremes(from, to) for highs and lows.
+// `rec` is a station record; a subordinate one has `sub` (NOAA's corrections) and `ref` (the
+// reference station record it is predicted from).
+function makeModel(rec, refMs) {
+  if (!rec.sub) {
+    const p = makePredictor(rec, refMs);
+    const m = (ms) => p(ms);
+    m.extremes = (a, b) => extremes(p, a, b);
+    return m;
+  }
+  return makeSubordinate(makePredictor(rec.ref, refMs), rec.sub);
+}
+
+// NOAA's subordinate method: take the reference station's highs and lows, shift their times and
+// correct their heights (a ratio, or feet added), then join them with half-cosine curves.
+function makeSubordinate(refPred, sub) {
+  const ratio = sub.type === "R";
+  const adj = (e) => ({
+    t: e.t + (e.high ? sub.th : sub.tl) * 60000,
+    v: ratio ? e.v * (e.high ? sub.hh : sub.hl) : e.v + (e.high ? sub.hh : sub.hl),
+    high: e.high,
+  });
+  const MARGIN = 8 * 3600000;
+  const list = (a, b) => extremes(refPred, a - MARGIN, b + MARGIN).map(adj).sort((x, y) => x.t - y.t);
+  const DAY = 86400000, cache = new Map();
+  function around(ms) {
+    const k = Math.floor(ms / DAY);
+    if (!cache.has(k)) {
+      if (cache.size > 40) cache.clear();
+      cache.set(k, list(k * DAY, (k + 1) * DAY));
+    }
+    return cache.get(k);
+  }
+  const m = (ms) => {
+    const ex = around(ms);
+    let i = ex.findIndex((e) => e.t > ms);
+    if (i <= 0) i = Math.max(1, Math.min(ex.length - 1, i < 0 ? ex.length - 1 : 1));
+    const a = ex[i - 1], b = ex[i];
+    const f = Math.min(1, Math.max(0, (ms - a.t) / (b.t - a.t)));
+    return a.v + (b.v - a.v) * (1 - Math.cos(Math.PI * f)) / 2;
+  };
+  m.extremes = (a, b) => list(a, b).filter((e) => e.t >= a && e.t <= b);
+  return m;
+}
+
+if (typeof module !== "undefined") module.exports = { makePredictor, makeModel, extremes, astro, nodal, C };

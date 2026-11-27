@@ -1,7 +1,7 @@
 // Offline support. The tide math runs on the device, so the app works with no signal
-// once these files are cached. e5af008595 changes on every build, which swaps in the new files.
-const CACHE = "tides-e5af008595";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png",
+// once these files are cached. 82546bf393 changes on every build, which swaps in the new files.
+const CACHE = "tides-82546bf393";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./catalog.json", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png"];
 
 self.addEventListener("install", (e) => {
@@ -21,6 +21,8 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
+  // Station downloads from NOAA go straight to the network; the app saves what it needs.
+  if (new URL(req.url).hostname.endsWith("noaa.gov")) return;
   if (req.mode === "navigate") {
     e.respondWith(
       fetch(req)

@@ -8,6 +8,9 @@ A tide prediction app: one HTML page, no framework, no server. See README.md.
   `main` deploys it (free; this repo is not on Netlify). Commit the rebuilt `docs/` with the source.
 - `docs/sw.js` caches the app for offline use; its cache name changes every build so installed
   copies pick up new versions on the next launch with a connection.
-- After changing `tide.js`, run `node tools/check.js 9414290 9447130` and compare with NOAA.
+- After changing `tide.js`, run `node tools/check.js 9414290 9447130` and `node tools/check_sub.js`
+  and compare with NOAA.
+- Added stations live in the browser's localStorage (`tide-mine`), downloaded from NOAA's mdapi
+  (CORS is open). The claude.ai copy is built with `CAN_ADD = false` since it can't reach NOAA.
 - Artifact copy: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo (publish `west-coast-tides.html`
   to that URL).

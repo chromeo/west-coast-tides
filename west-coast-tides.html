@@ -99,6 +99,21 @@ tbody tr.cur { box-shadow: inset 3px 0 0 var(--water); }
 .legend .lm::before { background: var(--sand-soft); border-color: var(--sand); }
 .legend .ln::before { background: var(--night); }
 
+.addp label.eyebrow { display: block; margin-bottom: 6px; }
+#q { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-height: 44px; }
+.regions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.regions button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; min-height: 32px; cursor: pointer; font-size: 0.85rem; }
+.regions button[aria-pressed="true"] { background: var(--water); border-color: var(--water); color: var(--panel); }
+.status { color: var(--muted); font-size: 0.88rem; margin: 10px 0 4px; min-height: 1.2em; }
+.status.err { color: var(--sand); }
+.results { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.results li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+.results .nm { font-weight: 500; }
+.results .sub { color: var(--muted); font-size: 0.82rem; }
+.results li > div { min-width: 0; }
+.results .btn { flex: none; min-height: 34px; padding: 5px 12px; }
+.results .btn[disabled] { opacity: 0.6; cursor: default; }
+#mine-box { margin-top: 16px; }
 footer { color: var(--muted); font-size: 0.82rem; max-width: 70ch; }
 footer p { margin: 4px 0; }
 </style>
@@ -107,11 +122,12 @@ footer p { margin: 4px 0; }
   <header class="top">
     <div class="brand">
       <h1>West Coast Tides</h1>
-      <p>Tide predictions for 26 NOAA stations from Puget Sound to San Diego. Pacific time.</p>
+      <p>Tide predictions from NOAA stations. <span id="tz-note">Times in Pacific Time.</span></p>
     </div>
     <div class="controls">
       <label class="eyebrow" for="station" style="position:absolute;left:-9999px">Station</label>
       <select id="station"></select>
+      <button class="btn" id="add-open" aria-expanded="false" aria-controls="add-panel">+ Add a station</button>
       <div class="seg" role="group" aria-label="Light or dark">
         <button id="m-auto" data-mode="auto">Auto</button><button id="m-light" data-mode="light">Light</button><button id="m-dark" data-mode="dark">Dark</button>
       </div>
@@ -120,6 +136,24 @@ footer p { margin: 4px 0; }
       </div>
     </div>
   </header>
+
+  <section class="panel addp" id="add-panel" hidden aria-labelledby="add-title">
+    <div class="dayhead">
+      <h2 id="add-title">Add a station</h2>
+      <button class="btn" id="add-close">Done</button>
+    </div>
+    <div id="add-body">
+      <label for="q" class="eyebrow">Search NOAA tide stations</label>
+      <input id="q" type="search" placeholder="Town, bay or harbor, e.g. Anacortes or Juneau" autocomplete="off">
+      <div class="regions" id="regions" role="group" aria-label="Browse by region"></div>
+      <p class="status" id="add-status" role="status"></p>
+      <ul class="results" id="results"></ul>
+    </div>
+    <div id="mine-box" hidden>
+      <div class="eyebrow">Your stations</div>
+      <ul class="results" id="mine"></ul>
+    </div>
+  </section>
 
   <div class="grid">
     <div style="display:grid;gap:16px;min-width:0">
@@ -154,7 +188,7 @@ footer p { margin: 4px 0; }
     <aside class="panel map">
       <div class="eyebrow">Stations</div>
       <svg id="map" role="group" aria-label="Station map"></svg>
-      <p>Tap a dot to switch stations.</p>
+      <p id="map-note">Tap a dot to switch stations.</p>
     </aside>
   </div>
 
@@ -167,13 +201,14 @@ footer p { margin: 4px 0; }
   </section>
 
   <footer>
-    <p>Computed in your browser from NOAA CO-OPS harmonic constants (37 tidal constituents per station) with the standard Schureman method. Checked against NOAA's published December 2026 predictions: high and low tide times within a few minutes and heights within about an inch.</p>
+    <p>Computed on your device from NOAA CO-OPS harmonic constants (up to 37 tidal constituents per station) with the standard Schureman method. Smaller harbors that NOAA predicts from a nearby station use NOAA's own time and height corrections. Checked against NOAA's published December 2026 predictions: high and low tide times within a few minutes and heights within about an inch.</p>
     <p>These are astronomical predictions. Wind, river flow and air pressure move the real water. Not for navigation.</p>
   </footer>
 </div>
 
 <script>
 const STATIONS = [{"id":"9449424","name":"Cherry Point (Bellingham)","state":"WA","lat":48.8627,"lng":-122.7586,"msl":11.62,"mllw":6.34,"h":[["M2",2.375,22.4],["S2",0.584,50.2],["N2",0.499,354.7],["K1",2.654,283.1],["M4",0.02,158.5],["O1",1.493,260.5],["M6",0.01,59.4],["MK3",0.007,12.7],["S4",0.003,162.5],["MN4",0.007,120.0],["NU2",0.098,2.2],["MU2",0.052,268.0],["2N2",0.062,326.9],["OO1",0.102,325.7],["LAM2",0.033,56.7],["S1",0.095,24.9],["M1",0.069,309.3],["J1",0.141,321.4],["MM",0.043,141.5],["SSA",0.092,227.1],["SA",0.213,276.9],["RHO",0.052,253.7],["Q1",0.246,253.7],["T2",0.039,42.4],["R2",0.003,326.2],["2Q1",0.03,253.8],["P1",0.82,280.6],["2SM2",0.01,278.2],["M3",0.003,76.1],["L2",0.079,60.4],["2MK3",0.016,334.4],["K2",0.161,50.8],["M8",0.003,80.3],["MS4",0.01,164.0]]},{"id":"9449880","name":"Friday Harbor","state":"WA","lat":48.5453,"lng":-123.0125,"msl":8.4,"mllw":3.85,"h":[["M2",1.827,10.6],["S2",0.433,35.7],["N2",0.394,343.0],["K1",2.493,280.4],["M4",0.052,124.6],["O1",1.424,258.7],["M6",0.016,237.2],["MK3",0.039,27.5],["S4",0.007,157.0],["MN4",0.023,92.0],["NU2",0.079,350.1],["S6",0.003,255.9],["MU2",0.056,266.6],["2N2",0.043,309.4],["OO1",0.098,325.7],["LAM2",0.026,60.0],["S1",0.079,26.8],["M1",0.082,298.0],["J1",0.138,315.1],["MM",0.03,168.8],["SSA",0.072,227.5],["SA",0.249,274.5],["MSF",0.023,265.1],["MF",0.069,156.4],["RHO",0.043,245.9],["Q1",0.239,250.7],["T2",0.036,39.9],["R2",0.007,313.6],["2Q1",0.026,253.5],["P1",0.771,278.0],["2SM2",0.007,289.1],["M3",0.003,127.1],["L2",0.069,52.4],["2MK3",0.03,19.5],["K2",0.115,44.0],["M8",0.003,105.2],["MS4",0.033,134.0]]},{"id":"9447130","name":"Seattle","state":"WA","lat":47.6026,"lng":-122.3393,"msl":14.58,"mllw":7.94,"h":[["M2",3.487,10.8],["S2",0.879,36.8],["N2",0.702,341.1],["K1",2.736,276.8],["M4",0.069,200.7],["O1",1.506,254.6],["M6",0.03,312.8],["MK3",0.118,79.3],["S4",0.007,254.3],["MN4",0.03,172.7],["NU2",0.144,355.5],["MU2",0.112,238.9],["2N2",0.075,313.1],["OO1",0.102,330.2],["LAM2",0.066,49.9],["S1",0.069,45.0],["M1",0.079,304.1],["J1",0.141,313.4],["SSA",0.079,217.0],["SA",0.23,283.2],["MF",0.049,157.0],["RHO",0.049,245.0],["Q1",0.239,248.9],["T2",0.052,38.0],["R2",0.01,11.2],["2Q1",0.033,265.5],["P1",0.843,276.2],["2SM2",0.026,284.4],["M3",0.013,178.0],["L2",0.161,58.7],["2MK3",0.115,48.5],["K2",0.259,37.7],["M8",0.003,204.4],["MS4",0.039,229.3]]},{"id":"9446484","name":"Tacoma","state":"WA","lat":47.2667,"lng":-122.4133,"msl":7.46,"mllw":0.62,"h":[["M2",3.717,11.8],["S2",0.932,37.4],["N2",0.741,341.4],["K1",2.749,277.4],["M4",0.066,208.2],["O1",1.522,255.2],["M6",0.016,299.0],["MK3",0.125,74.8],["S4",0.007,270.0],["MN4",0.026,182.1],["NU2",0.157,356.2],["MU2",0.118,234.7],["2N2",0.085,309.3],["OO1",0.102,334.8],["LAM2",0.066,48.9],["S1",0.049,38.8],["M1",0.092,315.3],["J1",0.135,312.0],["SSA",0.069,218.2],["SA",0.2,281.0],["MF",0.085,139.0],["RHO",0.046,251.8],["Q1",0.246,249.8],["T2",0.056,34.8],["R2",0.007,47.7],["2Q1",0.03,258.4],["P1",0.85,277.3],["2SM2",0.026,283.7],["M3",0.023,344.5],["L2",0.164,55.3],["2MK3",0.115,43.2],["K2",0.276,38.7],["M8",0.003,243.9],["MS4",0.039,241.7]]},{"id":"9444900","name":"Port Townsend","state":"WA","lat":48.1112,"lng":-122.7597,"msl":8.35,"mllw":3.36,"h":[["M2",2.234,349.9],["S2",0.554,13.1],["N2",0.472,320.4],["K1",2.516,270.5],["M4",0.125,59.5],["O1",1.46,249.8],["M6",0.03,247.0],["MK3",0.089,332.4],["S4",0.01,93.7],["MN4",0.049,29.4],["NU2",0.092,332.2],["MU2",0.089,242.4],["2N2",0.052,292.0],["OO1",0.095,318.4],["LAM2",0.036,46.4],["S1",0.072,40.9],["M1",0.079,291.8],["J1",0.138,301.6],["MM",0.079,199.0],["SSA",0.062,209.9],["SA",0.259,282.6],["RHO",0.049,239.8],["Q1",0.243,241.7],["T2",0.036,13.6],["R2",0.007,342.1],["2Q1",0.03,251.0],["P1",0.791,269.7],["2SM2",0.013,292.4],["M3",0.013,100.3],["L2",0.092,46.9],["2MK3",0.062,341.3],["K2",0.167,16.7],["M8",0.007,188.4],["MS4",0.069,83.2]]},{"id":"9443090","name":"Neah Bay","state":"WA","lat":48.3707,"lng":-124.6016,"msl":6.32,"mllw":2.0,"h":[["M2",2.549,246.3],["S2",0.751,272.6],["N2",0.541,222.5],["K1",1.614,248.3],["M4",0.036,54.4],["O1",0.994,231.5],["M6",0.023,185.4],["MK3",0.052,325.0],["S4",0.007,61.2],["MN4",0.016,26.7],["NU2",0.105,226.4],["S6",0.003,91.0],["MU2",0.075,201.8],["2N2",0.062,197.8],["OO1",0.056,285.2],["LAM2",0.01,280.3],["S1",0.049,36.3],["M1",0.056,259.7],["J1",0.095,264.2],["SSA",0.056,193.9],["SA",0.4,684.0],["RHO",0.033,224.7],["Q1",0.177,223.3],["T2",0.043,264.6],["R2",0.007,283.3],["2Q1",0.023,224.7],["P1",0.505,246.5],["2SM2",0.003,10.0],["M3",0.003,82.1],["L2",0.046,270.1],["2MK3",0.03,322.6],["K2",0.19,266.1],["M8",0.003,174.6],["MS4",0.023,63.8]]},{"id":"9441102","name":"Westport","state":"WA","lat":46.9043,"lng":-124.1051,"msl":7.87,"mllw":3.0,"h":[["M2",3.232,240.8],["S2",0.886,271.3],["N2",0.666,217.9],["K1",1.394,244.0],["M4",0.085,210.0],["O1",0.85,228.4],["M6",0.056,19.9],["MK3",0.033,191.2],["S4",0.003,336.6],["MN4",0.033,195.2],["NU2",0.135,218.6],["S6",0.003,144.5],["MU2",0.052,240.8],["2N2",0.075,193.0],["OO1",0.046,278.0],["LAM2",0.03,230.0],["S1",0.036,31.3],["M1",0.046,268.2],["J1",0.072,259.9],["MM",0.079,171.2],["SA",0.413,289.6],["MF",0.089,190.3],["RHO",0.026,220.7],["Q1",0.148,222.4],["T2",0.046,277.6],["R2",0.016,210.1],["2Q1",0.016,233.7],["P1",0.43,239.9],["2SM2",0.016,80.7],["M3",0.003,264.1],["L2",0.098,243.1],["2MK3",0.013,108.8],["K2",0.236,264.3],["M8",0.013,11.3],["MS4",0.043,254.7]]},{"id":"9440910","name":"Toke Point","state":"WA","lat":46.7075,"lng":-123.9669,"msl":9.31,"mllw":4.52,"h":[["M2",3.199,250.6],["S2",0.869,279.5],["N2",0.646,226.3],["K1",1.394,249.0],["M4",0.049,295.3],["O1",0.85,233.3],["M6",0.02,32.9],["MK3",0.023,249.3],["S4",0.007,6.9],["MN4",0.016,263.4],["NU2",0.141,226.8],["S6",0.003,124.9],["MU2",0.03,215.4],["2N2",0.079,200.5],["OO1",0.046,286.0],["LAM2",0.026,273.0],["S1",0.026,43.2],["M1",0.043,272.2],["J1",0.079,264.1],["SA",0.518,286.7],["RHO",0.026,233.1],["Q1",0.148,230.0],["T2",0.049,269.8],["R2",0.007,227.2],["2Q1",0.02,230.8],["P1",0.433,246.8],["2SM2",0.003,141.9],["M3",0.007,54.7],["L2",0.089,266.2],["2MK3",0.013,169.3],["K2",0.233,275.3],["M8",0.003,277.6],["MS4",0.033,330.0]]},{"id":"9439040","name":"Astoria","state":"OR","lat":46.2073,"lng":-123.7683,"msl":6.74,"mllw":2.23,"h":[["M2",3.166,261.6],["S2",0.794,293.8],["N2",0.604,239.5],["K1",1.322,254.5],["M4",0.03,109.1],["O1",0.801,239.6],["M6",0.039,124.1],["MK3",0.082,113.3],["S4",0.01,160.0],["MN4",0.016,79.1],["NU2",0.128,240.9],["MU2",0.062,356.5],["2N2",0.059,214.0],["OO1",0.039,294.3],["LAM2",0.072,257.3],["S1",0.036,24.5],["M1",0.046,302.6],["J1",0.049,282.8],["SSA",0.148,183.0],["SA",0.371,308.7],["MF",0.085,187.9],["RHO",0.023,239.9],["Q1",0.138,240.0],["T2",0.052,296.4],["R2",0.007,356.4],["2Q1",0.016,253.7],["P1",0.367,251.4],["2SM2",0.033,121.5],["M3",0.013,15.4],["L2",0.151,267.4],["2MK3",0.102,91.4],["K2",0.246,283.4],["M8",0.003,231.4],["MS4",0.02,107.6]]},{"id":"9437540","name":"Garibaldi","state":"OR","lat":45.5545,"lng":-123.9189,"msl":8.49,"mllw":3.99,"h":[["M2",2.877,242.6],["S2",0.771,273.0],["N2",0.584,220.0],["K1",1.371,245.8],["M4",0.095,250.4],["O1",0.83,229.1],["M6",0.052,358.5],["MK3",0.039,247.6],["S4",0.007,354.4],["MN4",0.039,229.9],["NU2",0.121,221.8],["MU2",0.046,252.0],["2N2",0.062,195.3],["OO1",0.043,285.0],["LAM2",0.033,223.0],["S1",0.039,7.7],["M1",0.046,272.7],["J1",0.069,266.3],["SSA",0.046,198.0],["SA",0.364,286.2],["MF",0.085,183.4],["RHO",0.03,217.1],["Q1",0.141,223.6],["T2",0.049,266.1],["R2",0.007,184.9],["2Q1",0.016,226.9],["P1",0.423,242.1],["2SM2",0.013,72.4],["M3",0.007,227.9],["L2",0.085,241.4],["2MK3",0.013,308.6],["K2",0.197,265.5],["M8",0.007,15.9],["MS4",0.059,286.6]]},{"id":"9435380","name":"South Beach","state":"OR","lat":44.6254,"lng":-124.0449,"msl":9.02,"mllw":4.57,"h":[["M2",2.91,231.2],["S2",0.794,259.3],["N2",0.604,207.5],["K1",1.424,238.1],["M4",0.039,198.8],["O1",0.863,221.4],["M6",0.026,298.3],["MK3",0.01,196.9],["S4",0.003,349.7],["MN4",0.016,180.3],["NU2",0.121,210.4],["S6",0.003,123.6],["MU2",0.049,203.9],["2N2",0.069,182.5],["OO1",0.046,274.4],["LAM2",0.023,223.2],["S1",0.039,5.4],["M1",0.049,257.9],["J1",0.079,256.0],["SSA",0.089,234.0],["SA",0.4,285.9],["MF",0.082,183.0],["RHO",0.03,211.9],["Q1",0.151,214.2],["T2",0.049,251.7],["R2",0.007,213.6],["2Q1",0.016,214.4],["P1",0.44,233.9],["2SM2",0.007,54.2],["L2",0.072,235.9],["2MK3",0.007,349.0],["K2",0.21,250.6],["M8",0.007,260.4],["MS4",0.023,239.9]]},{"id":"9432780","name":"Charleston","state":"OR","lat":43.345,"lng":-124.322,"msl":7.84,"mllw":3.76,"h":[["M2",2.654,225.1],["S2",0.705,250.7],["N2",0.554,200.6],["K1",1.306,235.2],["M4",0.023,199.6],["O1",0.807,220.6],["M6",0.013,327.6],["MK3",0.013,190.8],["S4",0.007,347.6],["MN4",0.01,179.1],["NU2",0.112,203.5],["MU2",0.043,182.6],["2N2",0.062,174.2],["OO1",0.043,267.8],["LAM2",0.02,228.6],["S1",0.013,54.0],["M1",0.043,256.2],["J1",0.075,246.4],["SA",0.328,278.9],["RHO",0.026,214.7],["Q1",0.141,214.3],["T2",0.043,243.7],["R2",0.007,257.0],["2Q1",0.016,216.9],["P1",0.41,233.5],["2SM2",0.007,46.4],["M3",0.003,352.6],["L2",0.066,234.7],["2MK3",0.003,81.6],["K2",0.19,243.8],["M8",0.003,221.3],["MS4",0.013,248.1]]},{"id":"9431647","name":"Port Orford","state":"OR","lat":42.739,"lng":-124.4983,"msl":27.04,"mllw":23.11,"h":[["M2",2.441,216.5],["S2",0.646,239.0],["N2",0.512,190.7],["K1",1.404,230.9],["M4",0.003,215.5],["O1",0.863,214.6],["M6",0.003,3.7],["MK3",0.003,253.8],["S4",0.003,8.5],["MN4",0.003,166.3],["NU2",0.105,196.0],["MU2",0.052,158.2],["2N2",0.056,165.9],["OO1",0.049,262.2],["LAM2",0.02,244.3],["S1",0.033,354.0],["M1",0.052,240.6],["J1",0.085,242.8],["SA",0.289,274.0],["RHO",0.03,200.8],["Q1",0.154,206.5],["T2",0.036,231.5],["R2",0.003,305.7],["2Q1",0.016,201.9],["P1",0.433,227.4],["M3",0.003,336.6],["L2",0.056,240.6],["K2",0.171,232.7],["MS4",0.003,294.1]]},{"id":"9419750","name":"Crescent City","state":"CA","lat":41.7456,"lng":-124.1844,"msl":7.39,"mllw":3.69,"h":[["M2",2.349,211.0],["S2",0.6,231.7],["N2",0.499,185.2],["K1",1.283,227.8],["O1",0.794,212.6],["NU2",0.098,191.2],["MU2",0.052,154.0],["2N2",0.056,158.8],["OO1",0.046,255.0],["LAM2",0.016,230.9],["S1",0.026,4.3],["M1",0.039,242.5],["J1",0.072,240.0],["SSA",0.135,262.1],["SA",0.233,261.4],["MF",0.046,152.0],["RHO",0.03,206.7],["Q1",0.141,205.5],["T2",0.033,225.8],["R2",0.007,232.4],["2Q1",0.016,204.9],["P1",0.404,225.2],["L2",0.043,235.6],["K2",0.167,223.6]]},{"id":"9418767","name":"North Spit","state":"CA","lat":40.7669,"lng":-124.2173,"msl":18.25,"mllw":14.55,"h":[["M2",2.297,215.1],["S2",0.574,236.6],["N2",0.486,190.5],["K1",1.316,233.4],["M4",0.039,200.6],["O1",0.817,217.2],["M6",0.02,284.7],["MK3",0.02,197.5],["MN4",0.016,177.4],["NU2",0.095,194.5],["MU2",0.033,173.0],["2N2",0.056,164.2],["OO1",0.043,265.9],["LAM2",0.02,215.8],["S1",0.039,35.0],["M1",0.043,252.4],["J1",0.072,248.3],["SSA",0.125,264.1],["SA",0.213,255.0],["MF",0.046,149.0],["RHO",0.026,210.3],["Q1",0.144,211.3],["T2",0.033,235.8],["R2",0.007,237.5],["2Q1",0.016,216.4],["P1",0.413,231.2],["L2",0.052,225.2],["K2",0.154,228.3],["MS4",0.02,239.1]]},{"id":"9416841","name":"Arena Cove","state":"CA","lat":38.9146,"lng":-123.7111,"msl":32.07,"mllw":28.93,"h":[["M2",1.87,195.3],["S2",0.456,205.3],["N2",0.41,169.4],["K1",1.217,223.4],["M4",0.003,248.6],["O1",0.764,208.0],["S4",0.003,348.4],["MN4",0.003,219.1],["NU2",0.082,174.9],["MU2",0.046,133.1],["2N2",0.046,141.7],["OO1",0.039,250.5],["LAM2",0.013,228.7],["S1",0.043,327.9],["M1",0.046,228.7],["J1",0.072,236.3],["SSA",0.108,255.5],["SA",0.233,227.4],["RHO",0.026,199.6],["Q1",0.138,197.9],["T2",0.023,201.3],["R2",0.007,155.5],["2Q1",0.016,201.4],["P1",0.384,220.4],["2SM2",0.003,346.1],["M3",0.007,357.8],["L2",0.039,226.2],["2MK3",0.003,148.5],["K2",0.128,195.6],["MS4",0.003,261.4]]},{"id":"9415020","name":"Point Reyes","state":"CA","lat":37.9942,"lng":-122.9736,"msl":7.06,"mllw":3.96,"h":[["M2",1.804,190.4],["S2",0.449,196.3],["N2",0.397,164.1],["K1",1.257,219.9],["M4",0.003,259.1],["O1",0.771,204.1],["MK3",0.003,200.4],["S4",0.003,0.8],["MN4",0.003,236.7],["NU2",0.079,170.0],["S6",0.003,66.8],["MU2",0.043,124.5],["2N2",0.046,135.3],["OO1",0.039,249.8],["LAM2",0.01,221.1],["S1",0.052,316.3],["M1",0.043,227.2],["J1",0.075,233.8],["SSA",0.115,263.3],["SA",0.194,213.3],["RHO",0.026,198.4],["Q1",0.138,196.7],["T2",0.023,189.4],["R2",0.003,287.8],["2Q1",0.016,197.9],["P1",0.387,215.0],["2SM2",0.003,347.7],["M3",0.007,10.8],["L2",0.03,219.7],["2MK3",0.003,165.5],["K2",0.125,187.0]]},{"id":"9414290","name":"San Francisco","state":"CA","lat":37.8063,"lng":-122.4659,"msl":9.1,"mllw":5.98,"h":[["M2",1.89,208.2],["S2",0.449,216.2],["N2",0.4,183.2],["K1",1.214,225.4],["M4",0.072,136.8],["O1",0.755,208.4],["M6",0.007,7.3],["MK3",0.059,124.1],["MN4",0.026,112.0],["NU2",0.085,189.9],["MU2",0.023,100.2],["2N2",0.043,153.3],["OO1",0.039,260.0],["LAM2",0.023,214.3],["S1",0.023,282.6],["M1",0.036,237.5],["J1",0.062,244.3],["SSA",0.098,272.3],["SA",0.144,200.2],["MF",0.049,153.1],["RHO",0.03,200.0],["Q1",0.135,202.4],["T2",0.03,204.6],["R2",0.003,126.8],["2Q1",0.02,208.6],["P1",0.374,222.1],["2SM2",0.01,37.3],["M3",0.01,37.6],["L2",0.059,229.6],["2MK3",0.046,92.2],["K2",0.131,206.0],["M8",0.003,108.5],["MS4",0.033,149.0]]},{"id":"9414750","name":"Alameda","state":"CA","lat":37.772,"lng":-122.3003,"msl":6.78,"mllw":3.33,"h":[["M2",2.231,223.3],["S2",0.502,234.4],["N2",0.459,199.5],["K1",1.243,232.7],["M4",0.046,138.2],["O1",0.758,216.2],["M6",0.023,32.0],["MK3",0.059,105.3],["MN4",0.016,119.5],["NU2",0.105,205.2],["MU2",0.026,36.1],["2N2",0.049,173.9],["OO1",0.036,276.4],["LAM2",0.033,217.4],["S1",0.036,282.4],["M1",0.039,256.9],["J1",0.062,258.3],["SSA",0.095,272.5],["SA",0.131,187.8],["MF",0.059,153.2],["RHO",0.03,209.8],["Q1",0.135,211.3],["T2",0.033,219.7],["R2",0.007,68.3],["2Q1",0.016,215.2],["P1",0.384,230.1],["2SM2",0.016,42.8],["M3",0.01,121.9],["L2",0.095,236.7],["2MK3",0.069,72.4],["K2",0.154,222.2],["MS4",0.016,161.3]]},{"id":"9413450","name":"Monterey","state":"CA","lat":36.6089,"lng":-121.8914,"msl":6.21,"mllw":3.38,"h":[["M2",1.611,181.3],["S2",0.427,180.1],["N2",0.367,155.0],["K1",1.201,219.6],["M4",0.003,272.7],["O1",0.751,203.5],["S4",0.003,343.5],["MN4",0.003,233.4],["NU2",0.072,160.9],["MU2",0.043,114.7],["2N2",0.046,125.4],["OO1",0.036,246.4],["LAM2",0.01,213.6],["S1",0.026,317.1],["M1",0.043,224.9],["J1",0.072,232.3],["SSA",0.066,264.6],["SA",0.203,198.5],["MF",0.036,138.1],["RHO",0.023,197.0],["Q1",0.135,194.8],["T2",0.023,165.3],["R2",0.003,163.2],["2Q1",0.016,191.7],["P1",0.377,215.8],["2SM2",0.003,348.1],["M3",0.01,7.0],["L2",0.036,213.4],["2MK3",0.003,126.8],["K2",0.121,170.6],["MS4",0.003,264.0]]},{"id":"9412110","name":"Port San Luis","state":"CA","lat":35.1689,"lng":-120.7542,"msl":7.05,"mllw":4.25,"h":[["M2",1.614,168.2],["S2",0.489,163.8],["N2",0.371,143.6],["K1",1.171,214.8],["M4",0.007,274.8],["O1",0.732,198.9],["MK3",0.003,235.8],["S4",0.003,305.1],["MN4",0.003,217.9],["NU2",0.072,150.5],["S6",0.003,43.7],["MU2",0.046,103.4],["2N2",0.046,114.2],["OO1",0.036,247.7],["LAM2",0.01,181.6],["S1",0.023,326.7],["M1",0.043,230.2],["J1",0.069,227.0],["SA",0.23,190.6],["MF",0.026,129.3],["RHO",0.023,193.0],["Q1",0.131,191.5],["T2",0.03,150.9],["2Q1",0.016,194.4],["P1",0.371,212.2],["2SM2",0.007,352.3],["M3",0.01,0.9],["L2",0.026,169.2],["2MK3",0.003,216.9],["K2",0.144,156.4],["MS4",0.003,274.4]]},{"id":"9411340","name":"Santa Barbara","state":"CA","lat":34.4046,"lng":-119.6925,"msl":5.92,"mllw":3.14,"h":[["M2",1.634,156.4],["S2",0.581,150.8],["N2",0.384,133.2],["K1",1.161,212.4],["M4",0.007,288.8],["O1",0.735,197.2],["MK3",0.003,246.2],["S4",0.003,286.2],["MN4",0.003,239.9],["NU2",0.072,140.1],["S6",0.003,73.5],["MU2",0.049,94.8],["2N2",0.049,104.2],["OO1",0.036,241.2],["LAM2",0.007,177.7],["S1",0.023,307.9],["M1",0.039,220.7],["J1",0.069,226.2],["SA",0.239,176.0],["MF",0.02,158.4],["RHO",0.026,189.1],["Q1",0.135,189.4],["T2",0.033,139.5],["R2",0.007,113.3],["2Q1",0.013,185.6],["P1",0.367,207.5],["2SM2",0.007,336.3],["M3",0.01,1.8],["L2",0.02,167.2],["2MK3",0.003,146.8],["K2",0.167,143.1],["M8",0.003,295.0],["MS4",0.003,292.0]]},{"id":"9410840","name":"Santa Monica","state":"CA","lat":34.0083,"lng":-118.5,"msl":5.23,"mllw":2.44,"h":[["M2",1.667,146.8],["S2",0.663,143.1],["N2",0.394,125.3],["K1",1.122,208.9],["M4",0.007,284.3],["O1",0.715,193.5],["S4",0.007,270.2],["MN4",0.003,226.6],["NU2",0.075,132.2],["S6",0.003,30.6],["MU2",0.056,88.9],["2N2",0.049,97.9],["OO1",0.036,236.6],["LAM2",0.01,154.6],["S1",0.013,290.7],["M1",0.039,219.0],["J1",0.066,221.3],["SSA",0.039,265.5],["SA",0.246,177.9],["RHO",0.026,186.0],["Q1",0.128,185.6],["T2",0.043,129.4],["R2",0.003,120.4],["2Q1",0.016,182.1],["P1",0.351,205.3],["2SM2",0.007,347.5],["M3",0.01,349.7],["L2",0.026,155.3],["2MK3",0.003,133.0],["K2",0.187,135.3],["MS4",0.003,218.5]]},{"id":"9410660","name":"Los Angeles","state":"CA","lat":33.72,"lng":-118.272,"msl":6.65,"mllw":3.83,"h":[["M2",1.69,145.5],["S2",0.666,141.1],["N2",0.397,123.7],["K1",1.125,207.7],["O1",0.715,192.3],["NU2",0.075,130.2],["MU2",0.056,88.1],["2N2",0.049,95.1],["OO1",0.036,236.9],["LAM2",0.01,166.4],["S1",0.01,314.1],["M1",0.039,222.6],["J1",0.066,219.1],["SA",0.217,184.4],["RHO",0.026,182.1],["Q1",0.128,185.0],["T2",0.039,129.7],["R2",0.01,167.5],["2Q1",0.013,186.1],["P1",0.351,204.6],["M3",0.01,350.1],["L2",0.026,134.2],["K2",0.197,135.5]]},{"id":"9410230","name":"La Jolla","state":"CA","lat":32.8669,"lng":-117.2571,"msl":7.1,"mllw":4.37,"h":[["M2",1.64,142.0],["S2",0.669,138.6],["N2",0.384,121.7],["K1",1.089,207.0],["O1",0.699,191.8],["NU2",0.075,126.5],["MU2",0.056,85.4],["2N2",0.049,94.2],["OO1",0.033,244.2],["LAM2",0.01,141.5],["M1",0.036,221.0],["J1",0.066,221.0],["SSA",0.052,261.0],["SA",0.259,175.7],["RHO",0.023,180.6],["Q1",0.125,184.4],["T2",0.036,131.9],["R2",0.01,77.4],["2Q1",0.016,177.1],["P1",0.344,203.1],["M3",0.01,346.8],["L2",0.033,132.0],["K2",0.19,130.4]]},{"id":"9410170","name":"San Diego","state":"CA","lat":32.7156,"lng":-117.1767,"msl":6.73,"mllw":3.79,"h":[["M2",1.778,143.3],["S2",0.738,140.4],["N2",0.413,123.1],["K1",1.106,208.4],["M4",0.01,255.5],["O1",0.702,192.6],["M6",0.013,62.2],["MK3",0.007,215.5],["S4",0.003,230.2],["MN4",0.007,213.1],["NU2",0.082,129.7],["S6",0.003,68.1],["MU2",0.049,92.0],["2N2",0.052,95.4],["OO1",0.036,241.9],["LAM2",0.01,134.0],["S1",0.016,329.0],["M1",0.043,225.1],["J1",0.062,220.9],["SA",0.249,180.5],["RHO",0.026,184.9],["Q1",0.128,185.4],["T2",0.046,128.1],["R2",0.007,155.6],["2Q1",0.016,186.1],["P1",0.348,205.9],["2SM2",0.007,312.3],["M3",0.01,356.5],["L2",0.039,124.5],["2MK3",0.01,192.8],["K2",0.217,134.5],["MS4",0.007,203.2]]}];
+const CAN_ADD = false;
 // Harmonic tide prediction (Schureman / NOAA method).
 // height(t) = Z0 + sum f*A*cos(V(t) + u - kappa'), kappa' = NOAA phase_GMT.
 const D2R = Math.PI / 180;
@@ -325,56 +360,119 @@ function extremes(pred, fromMs, toMs) {
   return out;
 }
 
+// A station model: call it with a time for the height, and .extremes(from, to) for highs and lows.
+// `rec` is a station record; a subordinate one has `sub` (NOAA's corrections) and `ref` (the
+// reference station record it is predicted from).
+function makeModel(rec, refMs) {
+  if (!rec.sub) {
+    const p = makePredictor(rec, refMs);
+    const m = (ms) => p(ms);
+    m.extremes = (a, b) => extremes(p, a, b);
+    return m;
+  }
+  return makeSubordinate(makePredictor(rec.ref, refMs), rec.sub);
+}
+
+// NOAA's subordinate method: take the reference station's highs and lows, shift their times and
+// correct their heights (a ratio, or feet added), then join them with half-cosine curves.
+function makeSubordinate(refPred, sub) {
+  const ratio = sub.type === "R";
+  const adj = (e) => ({
+    t: e.t + (e.high ? sub.th : sub.tl) * 60000,
+    v: ratio ? e.v * (e.high ? sub.hh : sub.hl) : e.v + (e.high ? sub.hh : sub.hl),
+    high: e.high,
+  });
+  const MARGIN = 8 * 3600000;
+  const list = (a, b) => extremes(refPred, a - MARGIN, b + MARGIN).map(adj).sort((x, y) => x.t - y.t);
+  const DAY = 86400000, cache = new Map();
+  function around(ms) {
+    const k = Math.floor(ms / DAY);
+    if (!cache.has(k)) {
+      if (cache.size > 40) cache.clear();
+      cache.set(k, list(k * DAY, (k + 1) * DAY));
+    }
+    return cache.get(k);
+  }
+  const m = (ms) => {
+    const ex = around(ms);
+    let i = ex.findIndex((e) => e.t > ms);
+    if (i <= 0) i = Math.max(1, Math.min(ex.length - 1, i < 0 ? ex.length - 1 : 1));
+    const a = ex[i - 1], b = ex[i];
+    const f = Math.min(1, Math.max(0, (ms - a.t) / (b.t - a.t)));
+    return a.v + (b.v - a.v) * (1 - Math.cos(Math.PI * f)) / 2;
+  };
+  m.extremes = (a, b) => list(a, b).filter((e) => e.t >= a && e.t <= b);
+  return m;
+}
 
 
-const TZ = "America/Los_Angeles";
+
 const HOUR = 3600000, DAY = 86400000;
+const NOAA = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/";
 const $ = (id) => document.getElementById(id);
-const fmt = (opts) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...opts });
-const fTime = fmt({ hour: "numeric", minute: "2-digit" });
-const fHour = fmt({ hour: "numeric" });
-const fDay = fmt({ weekday: "long", month: "long", day: "numeric" });
-const fWk = fmt({ weekday: "short" });
-const fMd = fmt({ month: "short", day: "numeric" });
-const fParts = fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
 };
 
+// Built-in stations are all on Pacific time; added ones carry their own zone.
+for (const s of STATIONS) s.tz = "America/Los_Angeles";
 STATIONS.sort((a, b) => b.lat - a.lat);
-let st = STATIONS.find((s) => s.id === store.get("tide-station")) || STATIONS.find((s) => s.id === "9414290");
-let unit = store.get("tide-unit") === "m" ? "m" : "ft";
-let pred, predId;
-let day; // {y, m, d}
+let mine = [];
+try { mine = JSON.parse(store.get("tide-mine") || "[]").filter((s) => s && s.id && (s.h || s.ref)); } catch { mine = []; }
+const allStations = () => [...mine, ...STATIONS];
+const findStation = (id) => allStations().find((s) => s.id === id);
 
-function getPred() {
-  if (predId !== st.id) { pred = makePredictor(st, Date.now()); predId = st.id; }
-  return pred;
+let st = findStation(store.get("tide-station")) || STATIONS.find((s) => s.id === "9414290");
+let unit = store.get("tide-unit") === "m" ? "m" : "ft";
+let model, modelId;
+let day; // {y, m, d} in the station's time zone
+
+// Date formatting in the current station's time zone.
+let F;
+function setFormats(tz) {
+  const fmt = (opts) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...opts });
+  let zoneName;
+  try { zoneName = fmt({ timeZoneName: "longGeneric" }).formatToParts(Date.now()).find((p) => p.type === "timeZoneName").value; }
+  catch { zoneName = tz.split("/").pop().replace(/_/g, " ") + " time"; }
+  F = {
+    tz, zoneName,
+    time: fmt({ hour: "numeric", minute: "2-digit" }),
+    day: fmt({ weekday: "long", month: "long", day: "numeric" }),
+    wk: fmt({ weekday: "short" }),
+    md: fmt({ month: "short", day: "numeric" }),
+    parts: fmt({ year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" }),
+  };
+}
+
+function getModel() {
+  if (modelId !== st.id) { model = makeModel(st, Date.now()); modelId = st.id; }
+  return model;
 }
 const conv = (ft) => (unit === "m" ? ft * 0.3048 : ft);
 const hStr = (ft, d = 1) => conv(ft).toFixed(unit === "m" ? 2 : d) + " " + unit;
-const short = (ms) => fTime.format(ms).replace(" AM", "a").replace(" PM", "p");
+const short = (ms) => F.time.format(ms).replace(" AM", "a").replace(" PM", "p");
 
-// Pacific-time calendar helpers.
-function ptParts(ms) {
-  const p = Object.fromEntries(fParts.formatToParts(ms).map((x) => [x.type, x.value]));
+// Calendar helpers in the station's time zone.
+function zParts(ms) {
+  const p = Object.fromEntries(F.parts.formatToParts(ms).map((x) => [x.type, x.value]));
   return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour };
 }
-function ptMidnight({ y, m, d }) {
-  for (const off of [8, 7, 9, 6]) {
-    const t = Date.UTC(y, m - 1, d, off);
-    const p = ptParts(t);
-    if (p.h === 0 && p.d === d) return t;
+function zMidnight({ y, m, d }) {
+  const base = Date.UTC(y, m - 1, d);
+  for (let h = -14; h <= 14; h++) {
+    const t = base + h * HOUR, p = zParts(t);
+    if (p.h === 0 && p.d === d && p.m === m) return t;
   }
-  return Date.UTC(y, m - 1, d, 8);
+  return base;
 }
 function addDays({ y, m, d }, n) {
   const t = new Date(Date.UTC(y, m - 1, d + n));
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 }
-const dayRange = (dd) => [ptMidnight(dd), ptMidnight(addDays(dd, 1))];
+const dayRange = (dd) => [zMidnight(dd), zMidnight(addDays(dd, 1))];
 const iso = ({ y, m, d }) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 const sameDay = (a, b) => a.y === b.y && a.m === b.m && a.d === b.d;
 
@@ -406,57 +504,84 @@ function moonPhaseIn(a, b) {
   return null;
 }
 
+const STATE_NAMES = {
+  AK: "Alaska", AL: "Alabama", AS: "American Samoa", CA: "California", CT: "Connecticut", DC: "District of Columbia",
+  DE: "Delaware", FL: "Florida", GA: "Georgia", GU: "Guam", HI: "Hawaii", LA: "Louisiana", MA: "Massachusetts",
+  MD: "Maryland", ME: "Maine", MS: "Mississippi", NC: "North Carolina", NH: "New Hampshire", NJ: "New Jersey",
+  NY: "New York", OR: "Oregon", PA: "Pennsylvania", PR: "Puerto Rico", RI: "Rhode Island", SC: "South Carolina",
+  TX: "Texas", VA: "Virginia", VI: "U.S. Virgin Islands", WA: "Washington",
+};
+const label = (s) => (s.state && s.state !== "WA" && s.state !== "OR" && s.state !== "CA" ? `${s.name}, ${s.state}` : s.name);
+
 function fillStations() {
   const sel = $("station");
-  const states = { WA: "Washington", OR: "Oregon", CA: "California" };
-  sel.innerHTML = Object.entries(states).map(([k, v]) =>
-    `<optgroup label="${v}">` + STATIONS.filter((s) => s.state === k)
-      .map((s) => `<option value="${s.id}">${s.name}</option>`).join("") + "</optgroup>").join("");
+  const groups = [];
+  if (mine.length) groups.push(["Your stations", mine]);
+  for (const [k, v] of [["WA", "Washington"], ["OR", "Oregon"], ["CA", "California"]]) {
+    groups.push([v, STATIONS.filter((s) => s.state === k)]);
+  }
+  sel.innerHTML = groups.map(([g, list]) => `<optgroup label="${esc(g)}">` +
+    list.map((s) => `<option value="${esc(s.id)}">${esc(label(s))}</option>`).join("") + "</optgroup>").join("");
   sel.value = st.id;
 }
 
+// The map shows the stations near the current one, fitted to their spread.
 function drawMap() {
   const svg = $("map");
-  const W = 220, H = 380, lat0 = 32.4, lat1 = 48.9, lng0 = -125.2, lng1 = -116.9;
-  const kx = Math.cos(41 * Math.PI / 180);
-  const sx = (W - 20) / ((lng1 - lng0) * kx), sy = (H - 20) / (lat1 - lat0);
-  const sc = Math.min(sx, sy);
-  const X = (lng) => 10 + (lng - lng0) * kx * sc, Y = (lat) => 10 + (lat1 - lat) * sc;
+  const near = allStations().filter((p) => Math.hypot(p.lat - st.lat, (p.lng - st.lng) * Math.cos(st.lat * Math.PI / 180)) < 9);
+  let lat0 = Math.min(...near.map((p) => p.lat)), lat1 = Math.max(...near.map((p) => p.lat));
+  let lng0 = Math.min(...near.map((p) => p.lng)), lng1 = Math.max(...near.map((p) => p.lng));
+  const kx = Math.cos(((lat0 + lat1) / 2) * Math.PI / 180);
+  if (lat1 - lat0 < 1.5) { const c = (lat0 + lat1) / 2; lat0 = c - 0.75; lat1 = c + 0.75; }
+  if ((lng1 - lng0) * kx < 1.5) { const c = (lng0 + lng1) / 2; lng0 = c - 0.75 / kx; lng1 = c + 0.75 / kx; }
+  const W = 220, inner = W - 20;
+  const sc = Math.min(inner / ((lng1 - lng0) * kx), 400 / (lat1 - lat0));
+  const X = (lng) => 10 + ((lng - lng0) * kx * sc) + (inner - (lng1 - lng0) * kx * sc) / 2;
+  const Y = (lat) => 10 + (lat1 - lat) * sc;
   svg.setAttribute("viewBox", `0 0 ${W} ${Math.round(Y(lat0) + 10)}`);
   let s = "";
-  // State lines at 46.26 (WA/OR, Columbia mouth) and 42.0 (OR/CA).
-  for (const [lat, a, b] of [[46.26, "WA", "OR"], [42, "OR", "CA"]]) {
-    s += `<line x1="${X(-124.6)}" x2="${W - 6}" y1="${Y(lat)}" y2="${Y(lat)}" stroke="var(--line)" stroke-dasharray="3 4"/>`;
+  const states = {};
+  for (const p of near) (states[p.state] ||= []).push(p);
+  const names = Object.keys(states);
+  if (names.length > 1) {
+    for (const k of names) {
+      const ys = states[k].map((p) => Y(p.lat));
+      s += `<text class="st" x="${W - 8}" y="${((Math.min(...ys) + Math.max(...ys)) / 2).toFixed(1)}" text-anchor="end">${esc(k)}</text>`;
+    }
   }
-  s += `<text class="st" x="${W - 8}" y="${Y(47.6)}" text-anchor="end">WA</text>`;
-  s += `<text class="st" x="${W - 8}" y="${Y(44.2)}" text-anchor="end">OR</text>`;
-  s += `<text class="st" x="${W - 8}" y="${Y(36.5)}" text-anchor="end">CA</text>`;
-  for (const p of STATIONS) {
-    s += `<circle class="dot${p.id === st.id ? " on" : ""}" data-id="${p.id}" cx="${X(p.lng).toFixed(1)}" cy="${Y(p.lat).toFixed(1)}" r="${p.id === st.id ? 6 : 4.5}" tabindex="0" role="button" aria-label="${p.name}"><title>${p.name}, ${p.state}</title></circle>`;
+  for (const p of near) {
+    s += `<circle class="dot${p.id === st.id ? " on" : ""}" data-id="${esc(p.id)}" cx="${X(p.lng).toFixed(1)}" cy="${Y(p.lat).toFixed(1)}" r="${p.id === st.id ? 6 : 4.5}" tabindex="0" role="button" aria-label="${esc(p.name)}"><title>${esc(p.name)}, ${esc(p.state)}</title></circle>`;
   }
   const x = X(st.lng), y = Y(st.lat);
   const right = x < W / 2 + 10;
-  s += `<text class="sel" x="${right ? x + 10 : x - 10}" y="${y + 4}" text-anchor="${right ? "start" : "end"}">${st.name}</text>`;
+  s += `<text class="sel" x="${right ? x + 10 : x - 10}" y="${y + 4}" text-anchor="${right ? "start" : "end"}">${esc(st.name)}</text>`;
   svg.innerHTML = s;
+  $("map-note").textContent = near.length > 1 ? "Tap a dot to switch stations." : "Stations you add nearby show up here.";
 }
 
 function setStation(id) {
-  st = STATIONS.find((s) => s.id === id) || st;
+  const next = findStation(id);
+  if (!next) return;
+  const zoneChanged = next.tz !== st.tz;
+  st = next;
   store.set("tide-station", st.id);
+  setFormats(st.tz);
+  $("tz-note").textContent = `Times in ${F.zoneName}.`;
+  if (zoneChanged) day = zParts(Date.now());
   $("station").value = st.id;
   drawMap();
   renderAll();
 }
 
 function renderNow() {
-  const p = getPred(), now = Date.now();
+  const p = getModel(), now = Date.now();
   const h = p(now), trendUp = p(now + 10 * 60000) > h;
-  $("now-label").textContent = `Now at ${st.name}, ${fTime.format(now)}`;
+  $("now-label").textContent = `Now at ${st.name}, ${F.time.format(now)}`;
   $("now-h").innerHTML = `${conv(h).toFixed(unit === "m" ? 2 : 1)}<small>${unit}</small>`;
   const t = $("now-trend");
   t.className = "trend" + (trendUp ? "" : " falling");
   t.textContent = trendUp ? "▲ Rising" : "▼ Falling";
-  const ex = extremes(p, now, now + 30 * HOUR).filter((e) => e.t > now).slice(0, 3);
+  const ex = p.extremes(now, now + 30 * HOUR).filter((e) => e.t > now).slice(0, 3);
   $("nexts").innerHTML = ex.map((e) => {
     const mins = Math.round((e.t - now) / 60000);
     const inStr = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${mins % 60} min`;
@@ -466,23 +591,22 @@ function renderNow() {
 
 let chartState = null;
 function renderDay() {
-  const p = getPred();
+  const p = getModel();
   const [t0, t1] = dayRange(day);
   $("date").value = iso(day);
-  const todayP = ptParts(Date.now());
-  const isToday = sameDay(day, todayP);
-  $("day-title").textContent = (isToday ? "Today, " : "") + fDay.format(t0 + 12 * HOUR);
+  const isToday = sameDay(day, zParts(Date.now()));
+  $("day-title").textContent = (isToday ? "Today, " : "") + F.day.format(t0 + 12 * HOUR);
   const sun = sunTimes(day, st.lat, st.lng);
-  const ex = extremes(p, t0, t1).filter((e) => e.t >= t0 && e.t < t1);
+  const ex = p.extremes(t0, t1).filter((e) => e.t >= t0 && e.t < t1);
   const hi = ex.filter((e) => e.high), lo = ex.filter((e) => !e.high);
   const range = hi.length && lo.length ? Math.max(...hi.map((e) => e.v)) - Math.min(...lo.map((e) => e.v)) : 0;
   const moon = moonPhaseIn(t0, t1);
+  const basis = st.ref ? `Predicted from ${st.refName || "a nearby station"}` : "";
   $("day-meta").innerHTML = [
     `Sunrise ${short(sun.rise)}`, `Sunset ${short(sun.set)}`, `Range ${hStr(range)}`,
-    moon ? `${moon.name} ${short(moon.t)}` : "",
-  ].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+    moon ? `${moon.name} ${short(moon.t)}` : "", basis,
+  ].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join("");
 
-  // Sample the curve every 10 minutes, plus the night before/after for shading.
   const pts = [];
   for (let t = t0; t <= t1; t += 10 * 60000) pts.push([t, p(t)]);
   chartState = { t0, t1, p, pts, ex, sun, isToday };
@@ -496,7 +620,8 @@ function drawChart() {
   const H = W < 560 ? 230 : 280;
   const pl = 38, pr = 10, pt = 30, pb = 26;
   const vals = pts.map((q) => conv(q[1]));
-  const step = unit === "m" ? 0.5 : 2;
+  const span = Math.max(...vals) - Math.min(0, ...vals);
+  const step = unit === "m" ? (span > 6 ? 2 : 0.5) : span > 16 ? 5 : 2;
   let lo = Math.floor(Math.min(0, ...vals) / step) * step, hi = Math.ceil(Math.max(...vals) / step) * step;
   if (hi - Math.max(...vals) < step * 0.25) hi += step; // room for high-tide labels
   if (Math.min(...vals) - lo < step * 0.25) lo -= step;
@@ -515,21 +640,19 @@ function drawChart() {
     s += `<text x="${pl - 6}" y="${y + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
   }
   s += `<text x="${pl - 6}" y="${pt - 14}" text-anchor="end">${unit}</text>`;
-  // Hour ticks every 3 hours (Pacific time).
+  // Hour ticks every 3 hours, station time.
   for (let t = t0; t < t1 + 1; t += HOUR) {
-    const hr = ptParts(t).h;
+    const hr = zParts(t).h;
     if (hr % 3) continue;
     const lab = hr === 0 ? "12a" : hr === 12 ? "noon" : hr < 12 ? hr + "a" : hr - 12 + "p";
     s += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${lab}</text>`;
   }
-  // Water: area above zero in water color, below zero in sand.
+  // Water above zero; sand between the curve and zero where the tide is negative.
   const line = pts.map((q, i) => `${i ? "L" : "M"}${X(q[0]).toFixed(1)},${Y(conv(q[1])).toFixed(1)}`).join("");
   const area = `${line}L${X(t1)},${Y(lo)}L${X(t0)},${Y(lo)}Z`;
   const y0 = Y(0);
   s += `<defs><clipPath id="above"><rect x="0" y="0" width="${W}" height="${y0}"/></clipPath><clipPath id="below"><rect x="0" y="${y0}" width="${W}" height="${H}"/></clipPath></defs>`;
   s += `<path d="${area}" fill="var(--water-soft)" clip-path="url(#above)"/>`;
-  s += `<path d="${area}" fill="var(--water-soft)" clip-path="url(#below)" opacity="0"/>`;
-  // Sand fill only between the curve and zero where the tide is negative.
   s += `<path d="${line}L${X(t1)},${y0}L${X(t0)},${y0}Z" fill="var(--sand-soft)" clip-path="url(#below)"/>`;
   s += `<path d="${line}" fill="none" stroke="var(--water)" stroke-width="2.25" stroke-linejoin="round"/>`;
   // Highs and lows.
@@ -539,7 +662,7 @@ function drawChart() {
     const ty = e.high ? y - 16 : y + 18;
     s += `<circle cx="${x}" cy="${y}" r="3.5" fill="${e.v < 0 ? "var(--sand)" : "var(--water)"}"/>`;
     s += `<text class="lbl lbl-h" x="${x}" y="${ty}" text-anchor="${anchor}">${short(e.t)}</text>`;
-    s += `<text class="lbl" x="${x}" y="${ty + (e.high ? 12 : 12)}" text-anchor="${anchor}" style="fill:var(--muted)">${hStr(e.v)}</text>`;
+    s += `<text class="lbl" x="${x}" y="${ty + 12}" text-anchor="${anchor}" style="fill:var(--muted)">${hStr(e.v)}</text>`;
   }
   // Now marker.
   if (isToday) {
@@ -549,7 +672,7 @@ function drawChart() {
   }
   s += `<g id="hover" style="display:none"><line id="hv-l" y1="${pt}" y2="${H - pb}" stroke="var(--water)" stroke-dasharray="3 3"/><circle id="hv-c" r="4" fill="var(--water)"/></g>`;
   svg.innerHTML = s;
-  chartState.X = X; chartState.Y = Y; chartState.W = W; chartState.pl = pl; chartState.pr = pr;
+  Object.assign(chartState, { X, Y, W, pl, pr });
 }
 
 function hover(ev) {
@@ -560,13 +683,12 @@ function hover(ev) {
   if (x < pl || x > W - pr) return unhover();
   const t = t0 + ((x - pl) / (W - pl - pr)) * (t1 - t0);
   const v = chartState.p(t);
-  const g = $("hover");
-  g.style.display = "";
+  $("hover").style.display = "";
   $("hv-l").setAttribute("x1", x); $("hv-l").setAttribute("x2", x);
   $("hv-c").setAttribute("cx", x); $("hv-c").setAttribute("cy", chartState.Y(conv(v)));
   const ro = $("readout");
   ro.hidden = false;
-  ro.textContent = `${fTime.format(t)} · ${hStr(v, 2)}`;
+  ro.textContent = `${F.time.format(t)} · ${hStr(v, 2)}`;
 }
 function unhover() {
   const g = $("hover"); if (g) g.style.display = "none";
@@ -574,20 +696,20 @@ function unhover() {
 }
 
 function renderWeek() {
-  const p = getPred();
-  const today = ptParts(Date.now());
+  const p = getModel();
+  const today = zParts(Date.now());
   let rows = "";
   for (let i = 0; i < 7; i++) {
     const dd = addDays(day, i);
     const [a, b] = dayRange(dd);
-    const ex = extremes(p, a, b).filter((e) => e.t >= a && e.t < b);
+    const ex = p.extremes(a, b).filter((e) => e.t >= a && e.t < b);
     const sun = sunTimes(dd, st.lat, st.lng);
     const moon = moonPhaseIn(a, b);
     const chips = ex.map((e) =>
       `<span class="chip${e.high ? " h" : ""}${e.v < 0 ? " minus" : ""}"><i>${e.high ? "H" : "L"}</i>${short(e.t)} ${hStr(e.v)}</span>`).join("");
-    const label = sameDay(dd, today) ? "Today" : fWk.format(a + 12 * HOUR);
+    const lab = sameDay(dd, today) ? "Today" : F.wk.format(a + 12 * HOUR);
     rows += `<tr data-d="${iso(dd)}" class="${i === 0 ? "cur" : ""}" tabindex="0">
-      <td><div class="d1">${label}</div><div class="d2">${fMd.format(a + 12 * HOUR)}</div></td>
+      <td><div class="d1">${lab}</div><div class="d2">${F.md.format(a + 12 * HOUR)}</div></td>
       <td><div class="tides">${chips}</div></td>
       <td class="sun">↑ ${short(sun.rise)}<br>↓ ${short(sun.set)}</td>
       <td class="moon">${moon ? moon.name : ""}</td></tr>`;
@@ -603,6 +725,178 @@ function setUnit(u) {
   renderAll();
 }
 
+// ---------- Adding stations ----------
+// The catalog lists every NOAA tide station in the US: [id, name, state, lat, lng, ref, tz].
+// ref is "" when the station has its own tide constants, else the station it is predicted from.
+let catalog = null, region = "";
+const REGIONS = [
+  ["puget", "Puget Sound", (r) => r[2] === "WA" && r[3] > 47 && r[3] < 49.1 && r[4] > -123.2],
+  ["WA", "Washington", (r) => r[2] === "WA"],
+  ["OR", "Oregon", (r) => r[2] === "OR"],
+  ["CA", "California", (r) => r[2] === "CA"],
+  ["AK", "Alaska", (r) => r[2] === "AK"],
+  ["HI", "Hawaii", (r) => r[2] === "HI"],
+  ["gulf", "Gulf Coast", (r) => ["TX", "LA", "MS", "AL"].includes(r[2]) || (r[2] === "FL" && r[4] < -81.2 && r[3] > 25.9)],
+  ["atl", "Atlantic", (r) => ["ME", "NH", "MA", "RI", "CT", "NY", "NJ", "PA", "DE", "MD", "DC", "VA", "NC", "SC", "GA"].includes(r[2]) || (r[2] === "FL" && !(r[4] < -81.2 && r[3] > 25.9))],
+  ["isl", "Islands", (r) => ["PR", "VI", "GU", "AS"].includes(r[2])],
+];
+
+function setStatus(msg, err) {
+  const el = $("add-status");
+  el.textContent = msg || "";
+  el.classList.toggle("err", !!err);
+}
+
+async function loadCatalog() {
+  if (catalog) return catalog;
+  setStatus("Loading the station list…");
+  try {
+    const res = await fetch("catalog.json");
+    if (!res.ok) throw new Error(res.status);
+    catalog = await res.json();
+    setStatus("");
+  } catch {
+    setStatus("Couldn't load the station list. Check your connection and try again.", true);
+  }
+  return catalog;
+}
+
+function openAdd(open) {
+  $("add-panel").hidden = !open;
+  $("add-open").setAttribute("aria-expanded", open);
+  if (!open) return;
+  if (!CAN_ADD) {
+    $("add-body").innerHTML = `<p class="status">Adding stations works in the app version at <a href="https://chromeo.github.io/west-coast-tides/" target="_blank" rel="noopener">chromeo.github.io/west-coast-tides</a>. This copy can't reach NOAA.</p>`;
+  } else {
+    loadCatalog().then(renderResults);
+    $("q").focus();
+  }
+  renderMine();
+}
+
+function catName(id) {
+  const r = (catalog || []).find((x) => x[0] === id);
+  return r ? r[1] : findStation(id)?.name || id;
+}
+
+function renderResults() {
+  if (!catalog || !CAN_ADD) return;
+  const q = $("q").value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const test = REGIONS.find((r) => r[0] === region)?.[2];
+  if (!words.length && !test) {
+    $("results").innerHTML = "";
+    setStatus(`${catalog.length.toLocaleString()} NOAA stations. Search by name or pick a region.`);
+    return;
+  }
+  let rows = catalog.filter((r) => {
+    if (test && !test(r)) return false;
+    const hay = `${r[1]} ${r[2]} ${STATE_NAMES[r[2]] || ""}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  if (words.length) rows.sort((a, b) => (b[1].toLowerCase().startsWith(words[0]) - a[1].toLowerCase().startsWith(words[0])) || b[3] - a[3]);
+  else rows.sort((a, b) => b[3] - a[3]);
+  const total = rows.length;
+  rows = rows.slice(0, 80);
+  setStatus(total ? (total > rows.length ? `Showing ${rows.length} of ${total}. Type more to narrow it down.` : `${total} station${total === 1 ? "" : "s"}.`) : "No stations match.");
+  const have = new Set(allStations().map((s) => s.id));
+  $("results").innerHTML = rows.map((r) => {
+    const sub = r[5] ? `Predicted from ${esc(catName(r[5]))}` : "Own tide data";
+    const btn = have.has(r[0])
+      ? `<button class="btn" data-open="${esc(r[0])}">Show</button>`
+      : `<button class="btn" data-add="${esc(r[0])}">Add</button>`;
+    return `<li><div><div class="nm">${esc(r[1])}</div><div class="sub">${esc(STATE_NAMES[r[2]] || r[2])} · ${sub}</div></div>${btn}</li>`;
+  }).join("");
+}
+
+function renderMine() {
+  $("mine-box").hidden = !mine.length;
+  $("mine").innerHTML = mine.map((s) =>
+    `<li><div><div class="nm">${esc(s.name)}</div><div class="sub">${esc(STATE_NAMES[s.state] || s.state)}${s.ref ? " · Predicted from " + esc(s.refName || s.ref.id) : ""}</div></div><button class="btn" data-remove="${esc(s.id)}">Remove</button></li>`).join("");
+}
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`NOAA answered ${res.status}`);
+  return res.json();
+}
+
+// Harmonic constants and the two datums (MSL and MLLW) a station needs.
+async function harmonicData(id) {
+  const builtIn = STATIONS.find((s) => s.id === id);
+  if (builtIn) return { id, msl: builtIn.msl, mllw: builtIn.mllw, h: builtIn.h };
+  const [hc, dt] = await Promise.all([
+    getJson(`${NOAA}${id}/harcon.json?units=english`),
+    getJson(`${NOAA}${id}/datums.json?units=english`),
+  ]);
+  const d = Object.fromEntries((dt.datums || []).map((x) => [x.name, x.value]));
+  const h = (hc.HarmonicConstituents || []).filter((c) => c.amplitude > 0).map((c) => [c.name, c.amplitude, c.phase_GMT]);
+  if (!h.length || d.MSL == null || d.MLLW == null) throw new Error("missing");
+  return { id, msl: d.MSL, mllw: d.MLLW, h };
+}
+
+async function addStation(id, btn) {
+  const r = catalog.find((x) => x[0] === id);
+  if (!r) return;
+  btn.disabled = true;
+  btn.textContent = "Adding…";
+  setStatus(`Downloading ${r[1]} from NOAA…`);
+  try {
+    const rec = { id: r[0], name: r[1], state: r[2], lat: r[3], lng: r[4], tz: r[6] };
+    if (!r[5]) {
+      Object.assign(rec, await harmonicData(id));
+    } else {
+      const [o, ref] = await Promise.all([getJson(`${NOAA}${id}/tidepredoffsets.json`), harmonicData(r[5])]);
+      const sub = { type: o.heightAdjustedType, hh: o.heightOffsetHighTide, hl: o.heightOffsetLowTide, th: o.timeOffsetHighTide, tl: o.timeOffsetLowTide };
+      if ([sub.hh, sub.hl, sub.th, sub.tl].some((v) => typeof v !== "number")) throw new Error("missing");
+      Object.assign(rec, { sub, ref, refName: catName(r[5]) });
+    }
+    makeModel(rec, Date.now()).extremes(Date.now(), Date.now() + DAY); // fails here rather than later
+    mine = [rec, ...mine.filter((s) => s.id !== id)];
+    const kept = store.set("tide-mine", JSON.stringify(mine));
+    fillStations();
+    setStation(id);
+    renderMine();
+    renderResults();
+    if (!kept) setStatus(`${r[1]} added for now, but this browser won't keep it after you close the app.`, true);
+    else setStatus(`Added ${r[1]}. It works offline from now on.`);
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = "Add";
+    setStatus(e.message === "missing"
+      ? `NOAA doesn't publish enough data for ${r[1]} to predict its tides. Try a station nearby.`
+      : `Couldn't reach NOAA to download ${r[1]}. Check your connection and try again.`, true);
+  }
+}
+
+function removeStation(id) {
+  mine = mine.filter((s) => s.id !== id);
+  store.set("tide-mine", JSON.stringify(mine));
+  if (st.id === id) setStation("9414290");
+  fillStations();
+  drawMap();
+  renderMine();
+  renderResults();
+}
+
+$("regions").innerHTML = REGIONS.map(([k, v]) => `<button data-region="${k}" aria-pressed="false">${v}</button>`).join("");
+$("regions").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-region]")?.dataset.region;
+  if (!k) return;
+  region = region === k ? "" : k;
+  for (const b of $("regions").children) b.setAttribute("aria-pressed", b.dataset.region === region);
+  loadCatalog().then(renderResults);
+});
+let qt;
+$("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(() => loadCatalog().then(renderResults), 120); });
+$("add-open").addEventListener("click", () => openAdd($("add-panel").hidden));
+$("add-close").addEventListener("click", () => openAdd(false));
+$("add-panel").addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add]"), show = e.target.closest("[data-open]"), rm = e.target.closest("[data-remove]");
+  if (add) addStation(add.dataset.add, add);
+  else if (show) { setStation(show.dataset.open); openAdd(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  else if (rm) removeStation(rm.dataset.remove);
+});
 
 // Light/dark: Auto follows the device (or the viewer's own theme setting).
 const hostTheme = document.documentElement.dataset.theme || "";
@@ -617,8 +911,10 @@ function setMode(m) {
 for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => setMode(b.dataset.mode));
 setMode(mode);
 
+setFormats(st.tz);
+$("tz-note").textContent = `Times in ${F.zoneName}.`;
 fillStations();
-day = ptParts(Date.now());
+day = zParts(Date.now());
 drawMap();
 setUnit(unit);
 
@@ -630,7 +926,7 @@ $("map").addEventListener("keydown", (e) => {
 });
 $("prev").addEventListener("click", () => setDay(addDays(day, -1)));
 $("next").addEventListener("click", () => setDay(addDays(day, 1)));
-$("today").addEventListener("click", () => setDay(ptParts(Date.now())));
+$("today").addEventListener("click", () => setDay(zParts(Date.now())));
 $("date").addEventListener("change", (e) => {
   const [y, m, d] = e.target.value.split("-").map(Number);
   if (y && m && d) setDay({ y, m, d });
@@ -640,6 +936,7 @@ $("u-m").addEventListener("click", () => setUnit("m"));
 $("week").addEventListener("click", (e) => {
   const d = e.target.closest("tr")?.dataset.d; if (!d) return;
   const [y, m, dd] = d.split("-").map(Number); day = { y, m, d: dd }; renderDay();
+  for (const tr of $("week").rows) tr.classList.toggle("cur", tr.dataset.d === d);
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 $("week").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.closest("tr")?.click(); });

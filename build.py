@@ -40,18 +40,22 @@ data = [dict(id=s["id"], name=s["name"], state=s["state"], lat=round(s["lat"], 4
 out = (page.replace("/*PALETTES*/", "\n".join(css))
            .replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
            .replace("/*TIDE*/", tide))
-open("west-coast-tides.html", "w").write(out)
+# The claude.ai copy can't reach NOAA, so it doesn't offer adding stations.
+open("west-coast-tides.html", "w").write(out.replace("/*CAN_ADD*/", "false"))
 print("wrote west-coast-tides.html", len(out), "bytes")
 
 # GitHub Pages copy: a full document with the install (PWA) pieces.
 import hashlib
-build = hashlib.sha1(out.encode()).hexdigest()[:10]
+catalog = open("data/catalog.json").read()
+open("docs/catalog.json", "w").write(catalog)
+out = out.replace("/*CAN_ADD*/", "true")
+build = hashlib.sha1((out + catalog).encode()).hexdigest()[:10]
 head = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Tide predictions for 26 NOAA stations from Puget Sound to San Diego. Works offline.">
+<meta name="description" content="Tide predictions for NOAA stations on every US coast. Works offline.">
 <meta name="theme-color" content="#edf1fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#080e22" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">

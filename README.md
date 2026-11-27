@@ -1,7 +1,10 @@
 # West Coast Tides
 
-Tide predictions for 26 NOAA stations from Puget Sound to San Diego, computed in the browser
-from NOAA CO-OPS harmonic constants (Schureman method). One self-contained HTML page.
+Tide predictions computed on the device from NOAA CO-OPS harmonic constants (Schureman method).
+26 West Coast stations are built in; in the app version, **Add a station** downloads any of
+NOAA's 3,065 US tide stations (Alaska, Hawaii, Atlantic, Gulf, islands) and keeps it for offline use.
+Subordinate stations (like Bellingham) are predicted from their reference station with NOAA's time
+and height corrections, and each station shows times in its own time zone.
 
 App (installable, works offline): https://chromeo.github.io/west-coast-tides/
 
@@ -14,6 +17,8 @@ Also on claude.ai: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo
 - `build.py`: makes `west-coast-tides.html` and the `docs/` site (GitHub Pages) and holds the colors (Pacific Deep, light and dark). Run `python3 build.py`.
 - `sw.template.js`: the offline service worker; the build stamps its cache name.
 - `tools/make_icons.py`: draws the app icons into `docs/icons/`.
+- `data/catalog.json`: NOAA's US tide stations for the Add a station search (`tools/fetch_catalog.py`).
+- `tools/check_sub.py` + `tools/check_sub.js`: check subordinate-station predictions against NOAA.
 - `tools/fetch.py`: re-downloads station data from NOAA (run from this folder).
 - `tools/check.js`: compares against NOAA's December 2026 predictions in `data/noaa-check/`.
   Run `node tools/check.js 9414290 9447130`.
