@@ -1,6 +1,6 @@
 // Offline support. The tide math runs on the device, so the app works with no signal
-// once these files are cached. 82546bf393 changes on every build, which swaps in the new files.
-const CACHE = "tides-82546bf393";
+// once these files are cached. cb85324330 changes on every build, which swaps in the new files.
+const CACHE = "tides-cb85324330";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./catalog.json", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/maskable-512.png", "./icons/apple-touch-icon.png", "./icons/favicon-32.png"];
 

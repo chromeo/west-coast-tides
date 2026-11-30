@@ -6,6 +6,11 @@ NOAA's 3,065 US tide stations (Alaska, Hawaii, Atlantic, Gulf, islands) and keep
 Subordinate stations (like Bellingham) are predicted from their reference station with NOAA's time
 and height corrections, and each station shows times in its own time zone.
 
+The star next to the station picker makes a station the favorite: it opens first and heads the
+list. **Copy my stations** (in the Add a station panel) copies a link carrying the saved station IDs
+and the favorite (`#s=*9447130,9449211`); pasting it into the app on another device, or opening it,
+downloads those stations there. It adds stations and never removes any.
+
 App (installable, works offline): https://chromeo.github.io/west-coast-tides/
 
 Also on claude.ai: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo

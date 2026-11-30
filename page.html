@@ -111,7 +111,12 @@ tbody tr.cur { box-shadow: inset 3px 0 0 var(--water); }
 .results li > div { min-width: 0; }
 .results .btn { flex: none; min-height: 34px; padding: 5px 12px; }
 .results .btn[disabled] { opacity: 0.6; cursor: default; }
-#mine-box { margin-top: 16px; }
+#mine-box, #sync-box { margin-top: 16px; }
+#fav { font-size: 1.15rem; line-height: 1; padding: 7px 10px; color: var(--muted); }
+#fav[aria-pressed="true"] { color: var(--sand); border-color: var(--sand); }
+#sync-box p { margin: 4px 0 10px; color: var(--muted); font-size: 0.88rem; max-width: 62ch; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+#sync-in { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 38px; }
 footer { color: var(--muted); font-size: 0.82rem; max-width: 70ch; }
 footer p { margin: 4px 0; }
 </style>
@@ -125,6 +130,7 @@ footer p { margin: 4px 0; }
     <div class="controls">
       <label class="eyebrow" for="station" style="position:absolute;left:-9999px">Station</label>
       <select id="station"></select>
+      <button class="btn" id="fav" aria-pressed="false" aria-label="Favorite: open this station first" title="Favorite: open this station first">☆</button>
       <button class="btn" id="add-open" aria-expanded="false" aria-controls="add-panel">+ Add a station</button>
       <div class="seg" role="group" aria-label="Light or dark">
         <button id="m-auto" data-mode="auto">Auto</button><button id="m-light" data-mode="light">Light</button><button id="m-dark" data-mode="dark">Dark</button>
@@ -150,6 +156,14 @@ footer p { margin: 4px 0; }
     <div id="mine-box" hidden>
       <div class="eyebrow">Your stations</div>
       <ul class="results" id="mine"></ul>
+    </div>
+    <div id="sync-box">
+      <div class="eyebrow">Your iPhone and Mac</div>
+      <p>Copy a link with your stations and favorite, then paste it into the app on your other device. With the same Apple ID, what you copy on one shows up to paste on the other.</p>
+      <div class="row"><button class="btn" id="sync-copy">Copy my stations</button></div>
+      <label for="sync-in" class="eyebrow">Paste from another device</label>
+      <div class="row"><input id="sync-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the link here"><button class="btn" id="sync-load">Add these</button></div>
+      <p class="status" id="sync-status" role="status"></p>
     </div>
   </section>
 
@@ -227,7 +241,10 @@ try { mine = JSON.parse(store.get("tide-mine") || "[]").filter((s) => s && s.id 
 const allStations = () => [...mine, ...STATIONS];
 const findStation = (id) => allStations().find((s) => s.id === id);
 
-let st = findStation(store.get("tide-station")) || STATIONS.find((s) => s.id === "9414290");
+// The favorite opens first; without one, the last station viewed.
+let fav = store.get("tide-fav") || "";
+if (!findStation(fav)) fav = "";
+let st = findStation(fav) || findStation(store.get("tide-station")) || STATIONS.find((s) => s.id === "9414290");
 let unit = store.get("tide-unit") === "m" ? "m" : "ft";
 let model, modelId;
 let day; // {y, m, d} in the station's time zone
@@ -318,12 +335,14 @@ const label = (s) => (s.state && s.state !== "WA" && s.state !== "OR" && s.state
 function fillStations() {
   const sel = $("station");
   const groups = [];
-  if (mine.length) groups.push(["Your stations", mine]);
+  const others = (s) => s.id !== fav;
+  if (fav) groups.push(["Favorite", [findStation(fav)]]);
+  if (mine.some(others)) groups.push(["Your stations", mine.filter(others)]);
   for (const [k, v] of [["WA", "Washington"], ["OR", "Oregon"], ["CA", "California"]]) {
-    groups.push([v, STATIONS.filter((s) => s.state === k)]);
+    groups.push([v, STATIONS.filter((s) => s.state === k && others(s))]);
   }
   sel.innerHTML = groups.map(([g, list]) => `<optgroup label="${esc(g)}">` +
-    list.map((s) => `<option value="${esc(s.id)}">${esc(label(s))}</option>`).join("") + "</optgroup>").join("");
+    list.map((s) => `<option value="${esc(s.id)}">${s.id === fav ? "★ " : ""}${esc(label(s))}</option>`).join("") + "</optgroup>").join("");
   sel.value = st.id;
 }
 
@@ -371,8 +390,21 @@ function setStation(id) {
   $("tz-note").textContent = `Times in ${F.zoneName}.`;
   if (zoneChanged) day = zParts(Date.now());
   $("station").value = st.id;
+  showFav();
   drawMap();
   renderAll();
+}
+
+function showFav() {
+  const on = st.id === fav;
+  $("fav").textContent = on ? "★" : "☆";
+  $("fav").setAttribute("aria-pressed", on);
+}
+function setFav(id) {
+  fav = id;
+  store.set("tide-fav", id);
+  fillStations();
+  showFav();
 }
 
 function renderNow() {
@@ -568,6 +600,7 @@ function openAdd(open) {
   $("add-open").setAttribute("aria-expanded", open);
   if (!open) return;
   if (!CAN_ADD) {
+    $("sync-box").hidden = true;
     $("add-body").innerHTML = `<p class="status">Adding stations works in the app version at <a href="https://chromeo.github.io/west-coast-tides/" target="_blank" rel="noopener">chromeo.github.io/west-coast-tides</a>. This copy can't reach NOAA.</p>`;
   } else {
     loadCatalog().then(renderResults);
@@ -637,6 +670,22 @@ async function harmonicData(id) {
   return { id, msl: d.MSL, mllw: d.MLLW, h };
 }
 
+// Downloads one catalog row's data from NOAA and checks it predicts.
+async function fetchStation(r) {
+  const id = r[0];
+  const rec = { id, name: r[1], state: r[2], lat: r[3], lng: r[4], tz: r[6] };
+  if (!r[5]) {
+    Object.assign(rec, await harmonicData(id));
+  } else {
+    const [o, ref] = await Promise.all([getJson(`${NOAA}${id}/tidepredoffsets.json`), harmonicData(r[5])]);
+    const sub = { type: o.heightAdjustedType, hh: o.heightOffsetHighTide, hl: o.heightOffsetLowTide, th: o.timeOffsetHighTide, tl: o.timeOffsetLowTide };
+    if ([sub.hh, sub.hl, sub.th, sub.tl].some((v) => typeof v !== "number")) throw new Error("missing");
+    Object.assign(rec, { sub, ref, refName: catName(r[5]) });
+  }
+  makeModel(rec, Date.now()).extremes(Date.now(), Date.now() + DAY); // fails here rather than later
+  return rec;
+}
+
 async function addStation(id, btn) {
   const r = catalog.find((x) => x[0] === id);
   if (!r) return;
@@ -644,16 +693,7 @@ async function addStation(id, btn) {
   btn.textContent = "Adding…";
   setStatus(`Downloading ${r[1]} from NOAA…`);
   try {
-    const rec = { id: r[0], name: r[1], state: r[2], lat: r[3], lng: r[4], tz: r[6] };
-    if (!r[5]) {
-      Object.assign(rec, await harmonicData(id));
-    } else {
-      const [o, ref] = await Promise.all([getJson(`${NOAA}${id}/tidepredoffsets.json`), harmonicData(r[5])]);
-      const sub = { type: o.heightAdjustedType, hh: o.heightOffsetHighTide, hl: o.heightOffsetLowTide, th: o.timeOffsetHighTide, tl: o.timeOffsetLowTide };
-      if ([sub.hh, sub.hl, sub.th, sub.tl].some((v) => typeof v !== "number")) throw new Error("missing");
-      Object.assign(rec, { sub, ref, refName: catName(r[5]) });
-    }
-    makeModel(rec, Date.now()).extremes(Date.now(), Date.now() + DAY); // fails here rather than later
+    const rec = await fetchStation(r);
     mine = [rec, ...mine.filter((s) => s.id !== id)];
     const kept = store.set("tide-mine", JSON.stringify(mine));
     fillStations();
@@ -674,12 +714,82 @@ async function addStation(id, btn) {
 function removeStation(id) {
   mine = mine.filter((s) => s.id !== id);
   store.set("tide-mine", JSON.stringify(mine));
-  if (st.id === id) setStation("9414290");
+  if (fav === id) setFav("");
+  if (st.id === id) setStation(fav || "9414290");
   fillStations();
   drawMap();
   renderMine();
   renderResults();
 }
+
+// Moving stations between devices: a link carrying the station IDs, the favorite marked with *.
+// Each device downloads the data from NOAA itself, so the link stays short.
+function syncStatus(msg, err) {
+  const el = $("sync-status");
+  el.textContent = msg || "";
+  el.classList.toggle("err", !!err);
+}
+
+async function copyStations() {
+  const ids = [...new Set([fav, ...mine.map((s) => s.id)].filter(Boolean))];
+  if (!ids.length) return syncStatus("Add a station or tap the star on one first.", true);
+  const link = `https://chromeo.github.io/west-coast-tides/#s=${ids.map((id) => (id === fav ? "*" : "") + id).join(",")}`;
+  try {
+    await navigator.clipboard.writeText(link);
+    syncStatus(`Copied ${ids.length} station${ids.length === 1 ? "" : "s"}. Now paste the link into the app on your other device.`);
+  } catch {
+    $("sync-in").value = link;
+    $("sync-in").select();
+    syncStatus("Copy the selected link, then paste it into the app on your other device.");
+  }
+}
+
+async function importStations(text) {
+  const raw = decodeURIComponent((text.split("#s=")[1] ?? text).trim());
+  let favId = "";
+  const ids = [];
+  for (let t of raw.split(",")) {
+    t = t.trim();
+    const star = t.startsWith("*");
+    if (star) t = t.slice(1);
+    if (!/^[A-Za-z0-9]{3,12}$/.test(t) || ids.includes(t)) continue;
+    ids.push(t);
+    if (star) favId = t;
+  }
+  if (!ids.length) return syncStatus("That doesn't look like a stations link. Use Copy my stations on the other device.", true);
+  const cat = await loadCatalog();
+  if (!cat) return syncStatus("Couldn't load the station list. Check your connection and try again.", true);
+  const todo = ids.filter((id) => !findStation(id));
+  const failed = [];
+  let added = 0;
+  for (const [i, id] of todo.entries()) {
+    const r = cat.find((x) => x[0] === id);
+    if (!r) { failed.push(id); continue; }
+    syncStatus(`Downloading ${i + 1} of ${todo.length}: ${r[1]}…`);
+    try {
+      const rec = await fetchStation(r);
+      mine = [...mine.filter((s) => s.id !== id), rec];
+      added++;
+    } catch { failed.push(r[1]); }
+  }
+  const kept = store.set("tide-mine", JSON.stringify(mine));
+  if (favId && findStation(favId)) setFav(favId);
+  fillStations();
+  if (favId && findStation(favId)) setStation(favId);
+  renderMine();
+  renderResults();
+  $("sync-in").value = "";
+  let msg = added ? `Added ${added} station${added === 1 ? "" : "s"}.` : "You already had these stations.";
+  if (favId && fav === favId) msg += ` ${findStation(favId).name} is your favorite.`;
+  if (failed.length) msg += ` Couldn't download ${failed.join(", ")}. Try again when you have a connection.`;
+  if (!kept) msg += " This browser won't keep them after you close the app.";
+  syncStatus(msg, failed.length > 0 || !kept);
+}
+
+$("fav").addEventListener("click", () => setFav(fav === st.id ? "" : st.id));
+$("sync-copy").addEventListener("click", copyStations);
+$("sync-load").addEventListener("click", () => importStations($("sync-in").value));
+$("sync-in").addEventListener("keydown", (e) => { if (e.key === "Enter") importStations($("sync-in").value); });
 
 $("regions").innerHTML = REGIONS.map(([k, v]) => `<button data-region="${k}" aria-pressed="false">${v}</button>`).join("");
 $("regions").addEventListener("click", (e) => {
@@ -717,8 +827,18 @@ setFormats(st.tz);
 $("tz-note").textContent = `Times in ${F.zoneName}.`;
 fillStations();
 day = zParts(Date.now());
+showFav();
 drawMap();
 setUnit(unit);
+
+// Opening a stations link adds them here.
+if (CAN_ADD && location.hash.startsWith("#s=")) {
+  const link = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  openAdd(true);
+  $("sync-box").scrollIntoView();
+  importStations(link);
+}
 
 $("station").addEventListener("change", (e) => setStation(e.target.value));
 $("map").addEventListener("click", (e) => { const id = e.target.closest(".dot")?.dataset.id; if (id) setStation(id); });

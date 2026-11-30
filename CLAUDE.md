@@ -10,7 +10,8 @@ A tide prediction app: one HTML page, no framework, no server. See README.md.
   copies pick up new versions on the next launch with a connection.
 - After changing `tide.js`, run `node tools/check.js 9414290 9447130` and `node tools/check_sub.js`
   and compare with NOAA.
-- Added stations live in the browser's localStorage (`tide-mine`), downloaded from NOAA's mdapi
-  (CORS is open). The claude.ai copy is built with `CAN_ADD = false` since it can't reach NOAA.
+- Added stations live in the browser's localStorage (`tide-mine`; the favorite is `tide-fav`), downloaded from NOAA's mdapi
+  (CORS is open). Sync between devices is a pasted link (`#s=` IDs, `*` marks the favorite), not
+  a server: on iPhone a home-screen app has its own storage, separate from Safari. The claude.ai copy is built with `CAN_ADD = false` since it can't reach NOAA.
 - Artifact copy: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo (publish `west-coast-tides.html`
   to that URL).
