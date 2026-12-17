@@ -11,6 +11,15 @@ list. **Copy my stations** (in the Add a station panel) copies a link carrying t
 and the favorite (`#s=*9447130,9449211`); pasting it into the app on another device, or opening it,
 downloads those stations there. It adds stations and never removes any.
 
+**Sharing.** **Share app** (top) shows the app's link with a QR code a coworker can scan off your
+screen; on a phone **Send link** opens the share sheet, and **Copy link** copies it. **Share this
+day** (beside Today) sends a link that opens the same station on the same day
+(`#d=9447130,2026-12-20`); a station the other person doesn't have is downloaded from NOAA first.
+**Send or show a code** (next to Copy my stations) puts the stations link in the same panel. On the
+GitHub Pages site, a **Use it like an app** card offers a one-tap install on Android and in Chrome
+or Edge, and on iPhone shows the three Add to Home Screen steps; it never shows once installed.
+QR codes come from `vendor/qrcode.min.js` (qrcode-generator 1.4.4, MIT), inlined by the build.
+
 App (installable, works offline): https://chromeo.github.io/west-coast-tides/
 
 Also on claude.ai: https://claude.ai/artifact/Tf4Y33ZGRzgvHLQyg98cXo

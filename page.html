@@ -12,6 +12,7 @@
 }
 /*PALETTES*/
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -119,6 +120,33 @@ tbody tr.cur { box-shadow: inset 3px 0 0 var(--water); }
 #sync-in { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 38px; }
 footer { color: var(--muted); font-size: 0.82rem; max-width: 70ch; }
 footer p { margin: 4px 0; }
+
+/* Sharing and install */
+dialog.sheet {
+  width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+}
+dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+.sheet h2 { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1.05; margin: 0; }
+.sheet .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+.sheet .x { background: none; border: 0; font-size: 1.5rem; line-height: 1; padding: 4px 8px; min-height: 40px; color: var(--muted); cursor: pointer; }
+.sheet p { margin: 6px 0; color: var(--muted); }
+.qr { background: #fff; border-radius: 10px; padding: 10px; width: min(250px, 100%); aspect-ratio: 1; margin: 12px auto; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.qr svg rect[fill="white"], .qr svg rect[fill="#ffffff"] { fill: #fff; }
+.sheet .url { font-family: var(--mono); font-size: 0.85rem; text-align: center; word-break: break-all; color: var(--ink); }
+.stack { display: grid; gap: 8px; margin-top: 12px; }
+.btn.main { background: var(--water); border-color: var(--water); color: var(--panel); font-weight: 600; min-height: 46px; }
+.stack .btn { min-height: 46px; }
+.steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 14px; }
+.steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; }
+.steps li > span { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center; font-weight: 600; font-size: 0.9rem; }
+.ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; vertical-align: middle; margin: 0 2px; color: var(--water); }
+.ico svg { width: 16px; height: 16px; }
+.install, .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.install p, .note p { margin: 0; flex: 1 1 220px; }
+.install b, .note b { font-weight: 600; }
+.install .x, .note .x { background: none; border: 0; font-size: 1.3rem; padding: 4px 10px; min-height: 40px; color: var(--muted); cursor: pointer; }
 </style>
 
 <div class="wrap">
@@ -132,6 +160,7 @@ footer p { margin: 4px 0; }
       <select id="station"></select>
       <button class="btn" id="fav" aria-pressed="false" aria-label="Favorite: open this station first" title="Favorite: open this station first">☆</button>
       <button class="btn" id="add-open" aria-expanded="false" aria-controls="add-panel">+ Add a station</button>
+      <button class="btn" id="share-app">Share app</button>
       <div class="seg" role="group" aria-label="Light or dark">
         <button id="m-auto" data-mode="auto">Auto</button><button id="m-light" data-mode="light">Light</button><button id="m-dark" data-mode="dark">Dark</button>
       </div>
@@ -140,6 +169,16 @@ footer p { margin: 4px 0; }
       </div>
     </div>
   </header>
+
+  <section class="panel install" id="install" hidden aria-label="Install the app">
+    <p><b>Use it like an app.</b> Put it on your home screen; it opens full screen and works with no signal.</p>
+    <button class="btn main" id="install-go">+ Install app</button>
+    <button class="x" id="install-x" aria-label="Not now">×</button>
+  </section>
+  <section class="panel note" id="shared-note" hidden aria-live="polite">
+    <p id="shared-text"></p>
+    <button class="x" id="shared-x" aria-label="Close">×</button>
+  </section>
 
   <section class="panel addp" id="add-panel" hidden aria-labelledby="add-title">
     <div class="dayhead">
@@ -160,7 +199,7 @@ footer p { margin: 4px 0; }
     <div id="sync-box">
       <div class="eyebrow">Your iPhone and Mac</div>
       <p>Copy a link with your stations and favorite, then paste it into the app on your other device. With the same Apple ID, what you copy on one shows up to paste on the other.</p>
-      <div class="row"><button class="btn" id="sync-copy">Copy my stations</button></div>
+      <div class="row"><button class="btn" id="sync-copy">Copy my stations</button><button class="btn" id="sync-send">Send or show a code</button></div>
       <label for="sync-in" class="eyebrow">Paste from another device</label>
       <div class="row"><input id="sync-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the link here"><button class="btn" id="sync-load">Add these</button></div>
       <p class="status" id="sync-status" role="status"></p>
@@ -186,6 +225,7 @@ footer p { margin: 4px 0; }
             <input type="date" id="date" aria-label="Date">
             <button class="btn" id="next" aria-label="Next day">›</button>
             <button class="btn" id="today">Today</button>
+            <button class="btn" id="share-day">Share this day</button>
           </div>
         </div>
         <div class="dayhead"><div class="meta" id="day-meta"></div></div>
@@ -218,6 +258,31 @@ footer p { margin: 4px 0; }
   </footer>
 </div>
 
+<dialog class="sheet" id="share" aria-labelledby="share-title">
+  <div class="head"><h2 id="share-title">Share</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p id="share-intro"></p>
+  <div class="qr" id="share-qr"></div>
+  <p class="url" id="share-url"></p>
+  <div class="stack">
+    <button class="btn main" id="share-send">Send link</button>
+    <button class="btn" id="share-copy">Copy link</button>
+  </div>
+  <p class="status" id="share-status" role="status"></p>
+  <p id="share-foot"></p>
+</dialog>
+
+<dialog class="sheet" id="ios" aria-labelledby="ios-title">
+  <div class="head"><h2 id="ios-title">Add to Home Screen</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p>Apple doesn't let a website add itself, but it's three taps.</p>
+  <ol class="steps">
+    <li><span>1</span><div id="ios-1"></div></li>
+    <li><span>2</span><div>Scroll down and tap <b>Add to Home Screen</b> <i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></i>. Not in the list? Tap <b>View More</b> or <b>Edit Actions</b> at the bottom.</div></li>
+    <li><span>3</span><div>Tap <b>Add</b>. Open it from the new icon on your home screen. It works with no signal.</div></li>
+  </ol>
+  <div class="stack"><button class="btn main" data-close>Got it</button></div>
+</dialog>
+
+<script>/*QR*/</script>
 <script>
 const STATIONS = /*DATA*/;
 const CAN_ADD = /*CAN_ADD*/;
@@ -731,9 +796,9 @@ function syncStatus(msg, err) {
 }
 
 async function copyStations() {
-  const ids = [...new Set([fav, ...mine.map((s) => s.id)].filter(Boolean))];
-  if (!ids.length) return syncStatus("Add a station or tap the star on one first.", true);
-  const link = `https://chromeo.github.io/west-coast-tides/#s=${ids.map((id) => (id === fav ? "*" : "") + id).join(",")}`;
+  const sl = stationsLink();
+  if (!sl) return syncStatus("Add a station or tap the star on one first.", true);
+  const { ids, link } = sl;
   try {
     await navigator.clipboard.writeText(link);
     syncStatus(`Copied ${ids.length} station${ids.length === 1 ? "" : "s"}. Now paste the link into the app on your other device.`);
@@ -810,6 +875,166 @@ $("add-panel").addEventListener("click", (e) => {
   else if (rm) removeStation(rm.dataset.remove);
 });
 
+// Sharing. Every link points at the installable app on GitHub Pages, even from the claude.ai copy.
+const APP_URL = "https://chromeo.github.io/west-coast-tides/";
+// Phones and tablets get the share sheet; computers copy (the Mac's share sheet can't paste a link).
+const touch = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+let shareLink = "", shareTitle = "", shareText = "";
+
+function qrSvg(text) {
+  try {
+    const q = qrcode(0, "L");
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch {
+    return `<p class="status">Too much to fit in a code. Send the link instead.</p>`;
+  }
+}
+
+function openShare({ title, intro, link, text, foot, showUrl }) {
+  shareLink = link; shareTitle = title; shareText = text;
+  $("share-title").textContent = title;
+  $("share-intro").textContent = intro;
+  $("share-qr").innerHTML = qrSvg(link);
+  $("share-url").textContent = showUrl ? link : "";
+  $("share-url").hidden = !showUrl;
+  $("share-send").textContent = touch() ? "Send link" : "Copy link to send";
+  $("share-copy").textContent = "Copy link";
+  $("share-status").textContent = "";
+  $("share-foot").textContent = foot || "";
+  $("share").showModal();
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+$("share-send").addEventListener("click", async () => {
+  if (touch() && navigator.share) {
+    try { await navigator.share({ title: shareTitle, text: shareText, url: shareLink }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }
+  }
+  $("share-status").textContent = (await copyText(shareLink))
+    ? "Link copied. Paste it into a text or email."
+    : "Couldn't copy. Press and hold the link above to copy it.";
+  if (!$("share-url").textContent) { $("share-url").textContent = shareLink; $("share-url").hidden = false; }
+});
+$("share-copy").addEventListener("click", async () => {
+  if (await copyText(shareLink)) {
+    $("share-copy").textContent = "Copied";
+    setTimeout(() => ($("share-copy").textContent = "Copy link"), 1400);
+  } else {
+    $("share-url").textContent = shareLink; $("share-url").hidden = false;
+    $("share-status").textContent = "Press and hold the link above to copy it.";
+  }
+});
+for (const d of document.querySelectorAll("dialog.sheet")) {
+  d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+}
+
+const ADD_TIP = "On an iPhone, open it in Safari, tap Share, then Add to Home Screen.";
+$("share-app").addEventListener("click", () => openShare({
+  title: "Share this app",
+  intro: "Standing next to them? Have them point their phone camera at this code.",
+  link: APP_URL,
+  text: `Tide predictions for NOAA stations, works with no signal. ${ADD_TIP}`,
+  foot: `To put it on an iPhone home screen: open the link in Safari, tap Share, then Add to Home Screen.`,
+  showUrl: true,
+}));
+
+// A day at a station: #d=<station id>,<yyyy-mm-dd>. Opens that station on that day.
+$("share-day").addEventListener("click", () => {
+  const when = F.day.format(dayRange(day)[0] + 12 * HOUR);
+  openShare({
+    title: "Share this day",
+    intro: `Opens ${st.name} on ${when}, with the tide curve and times. Or have them scan the code off your screen.`,
+    link: `${APP_URL}#d=${encodeURIComponent(st.id)},${iso(day)}`,
+    text: `Tides at ${st.name}, ${when}:`,
+  });
+});
+
+function stationsLink() {
+  const ids = [...new Set([fav, ...mine.map((s) => s.id)].filter(Boolean))];
+  return ids.length ? { ids, link: `${APP_URL}#s=${ids.map((id) => (id === fav ? "*" : "") + id).join(",")}` } : null;
+}
+$("sync-send").addEventListener("click", () => {
+  const sl = stationsLink();
+  if (!sl) return syncStatus("Add a station or tap the star on one first.", true);
+  openShare({
+    title: "Send my stations",
+    intro: `Adds your ${sl.ids.length} station${sl.ids.length === 1 ? "" : "s"} and favorite on another phone. Scan it with the other phone's camera, or send it.`,
+    link: sl.link,
+    text: "My tide stations:",
+    foot: "It adds stations and never removes any. On an iPhone a link opens in Safari, so to get them into the home-screen app, copy the link and paste it under Paste from another device.",
+  });
+});
+
+function sharedNote(html) {
+  $("shared-text").innerHTML = html;
+  $("shared-note").hidden = false;
+}
+$("shared-x").addEventListener("click", () => ($("shared-note").hidden = true));
+
+async function openSharedDay(hash) {
+  const [rawId, date] = decodeURIComponent(hash.slice(3)).split(",");
+  const id = (rawId || "").replace(/[^A-Za-z0-9]/g, "");
+  const [y, m, d] = (date || "").split("-").map(Number);
+  if (!id) return;
+  if (!findStation(id)) {
+    if (!CAN_ADD) return sharedNote(`That station isn't in this copy. <a href="${APP_URL}#d=${esc(id)},${esc(date || "")}" target="_blank" rel="noopener">Open the link in the app</a>.`);
+    sharedNote("Downloading the shared station from NOAA…");
+    const cat = await loadCatalog();
+    const r = cat?.find((x) => x[0] === id);
+    try {
+      if (!r) throw new Error("unknown");
+      const rec = await fetchStation(r);
+      mine = [rec, ...mine.filter((s) => s.id !== id)];
+      store.set("tide-mine", JSON.stringify(mine));
+      fillStations();
+      renderMine();
+    } catch {
+      return sharedNote("Couldn't download the shared station. Check your connection and open the link again.");
+    }
+  }
+  setStation(id);
+  if (y && m && d) setDay({ y, m, d });
+  const when = F.day.format(dayRange(day)[0] + 12 * HOUR);
+  sharedNote(`Showing the shared day: <b>${esc(st.name)}</b>, ${esc(when)}. <a href="#" id="shared-today">Back to today</a>`);
+  $("shared-today").addEventListener("click", (e) => { e.preventDefault(); setDay(zParts(Date.now())); $("shared-note").hidden = true; });
+}
+
+// "Use it like an app": only on the GitHub Pages site (it has the manifest), never once installed.
+// Android and Chrome/Edge hand over a one-tap install prompt; iPhone gets the steps, since Apple
+// gives websites no way to add themselves.
+let installPrompt = null;
+const installed = () => !!(window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone);
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function showInstall() {
+  const can = document.querySelector('link[rel="manifest"]') && !installed() && store.get("tide-install-no") !== "1" && (isIOS() || installPrompt);
+  $("install").hidden = !can;
+  $("install-go").textContent = isIOS() ? "+ Add to Home Screen" : "+ Install app";
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; showInstall(); });
+window.addEventListener("appinstalled", () => { installPrompt = null; showInstall(); });
+const SHARE_ICO = `<i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></i>`;
+const MORE_ICO = `<i class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></i>`;
+$("install-go").addEventListener("click", async () => {
+  if (isIOS()) {
+    const safari = !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    $("ios-1").innerHTML = safari
+      ? `Tap the Share button ${SHARE_ICO} at the bottom of Safari. Don't see it? Tap ${MORE_ICO} first, then Share.`
+      : `Tap the Share button ${SHARE_ICO} next to the address bar.`;
+    return $("ios").showModal();
+  }
+  const p = installPrompt;
+  installPrompt = null; // the prompt works once
+  showInstall();
+  await p?.prompt();
+});
+$("install-x").addEventListener("click", () => { store.set("tide-install-no", "1"); $("install").hidden = true; });
+showInstall();
+
 // Light/dark: Auto follows the device (or the viewer's own theme setting).
 const hostTheme = document.documentElement.dataset.theme || "";
 let mode = ["light", "dark"].includes(store.get("tide-mode")) ? store.get("tide-mode") : "auto";
@@ -839,6 +1064,17 @@ if (CAN_ADD && location.hash.startsWith("#s=")) {
   $("sync-box").scrollIntoView();
   importStations(link);
 }
+if (location.hash.startsWith("#d=")) {
+  const link = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  openSharedDay(link);
+}
+window.addEventListener("hashchange", () => {
+  if (!location.hash.startsWith("#d=")) return;
+  const link = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  openSharedDay(link);
+});
 
 $("station").addEventListener("change", (e) => setStation(e.target.value));
 $("map").addEventListener("click", (e) => { const id = e.target.closest(".dot")?.dataset.id; if (id) setStation(id); });

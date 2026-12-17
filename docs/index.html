@@ -34,6 +34,7 @@ img { max-width: 100%; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #080e22; --panel: #0f1730; --ink: #e3e9fb; --muted: #8d99c4; --line: #24305a; --water: #6d9bff; --water-soft: rgba(109, 155, 255, 0.18); --sand: #f2c14e; --sand-soft: rgba(242, 193, 78, 0.18); --night: rgba(0, 0, 0, 0.25); --focus: #6d9bff; color-scheme: dark; } }
 :root[data-theme="dark"] { --bg: #080e22; --panel: #0f1730; --ink: #e3e9fb; --muted: #8d99c4; --line: #24305a; --water: #6d9bff; --water-soft: rgba(109, 155, 255, 0.18); --sand: #f2c14e; --sand-soft: rgba(242, 193, 78, 0.18); --night: rgba(0, 0, 0, 0.25); --focus: #6d9bff; color-scheme: dark; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.45;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -141,6 +142,33 @@ tbody tr.cur { box-shadow: inset 3px 0 0 var(--water); }
 #sync-in { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; min-height: 38px; }
 footer { color: var(--muted); font-size: 0.82rem; max-width: 70ch; }
 footer p { margin: 4px 0; }
+
+/* Sharing and install */
+dialog.sheet {
+  width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+}
+dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.5); }
+.sheet h2 { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1.05; margin: 0; }
+.sheet .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; }
+.sheet .x { background: none; border: 0; font-size: 1.5rem; line-height: 1; padding: 4px 8px; min-height: 40px; color: var(--muted); cursor: pointer; }
+.sheet p { margin: 6px 0; color: var(--muted); }
+.qr { background: #fff; border-radius: 10px; padding: 10px; width: min(250px, 100%); aspect-ratio: 1; margin: 12px auto; }
+.qr svg { display: block; width: 100%; height: 100%; }
+.qr svg rect[fill="white"], .qr svg rect[fill="#ffffff"] { fill: #fff; }
+.sheet .url { font-family: var(--mono); font-size: 0.85rem; text-align: center; word-break: break-all; color: var(--ink); }
+.stack { display: grid; gap: 8px; margin-top: 12px; }
+.btn.main { background: var(--water); border-color: var(--water); color: var(--panel); font-weight: 600; min-height: 46px; }
+.stack .btn { min-height: 46px; }
+.steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 14px; }
+.steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; align-items: start; }
+.steps li > span { width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center; font-weight: 600; font-size: 0.9rem; }
+.ico { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 6px; vertical-align: middle; margin: 0 2px; color: var(--water); }
+.ico svg { width: 16px; height: 16px; }
+.install, .note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.install p, .note p { margin: 0; flex: 1 1 220px; }
+.install b, .note b { font-weight: 600; }
+.install .x, .note .x { background: none; border: 0; font-size: 1.3rem; padding: 4px 10px; min-height: 40px; color: var(--muted); cursor: pointer; }
 </style>
 
 </head>
@@ -156,6 +184,7 @@ footer p { margin: 4px 0; }
       <select id="station"></select>
       <button class="btn" id="fav" aria-pressed="false" aria-label="Favorite: open this station first" title="Favorite: open this station first">☆</button>
       <button class="btn" id="add-open" aria-expanded="false" aria-controls="add-panel">+ Add a station</button>
+      <button class="btn" id="share-app">Share app</button>
       <div class="seg" role="group" aria-label="Light or dark">
         <button id="m-auto" data-mode="auto">Auto</button><button id="m-light" data-mode="light">Light</button><button id="m-dark" data-mode="dark">Dark</button>
       </div>
@@ -164,6 +193,16 @@ footer p { margin: 4px 0; }
       </div>
     </div>
   </header>
+
+  <section class="panel install" id="install" hidden aria-label="Install the app">
+    <p><b>Use it like an app.</b> Put it on your home screen; it opens full screen and works with no signal.</p>
+    <button class="btn main" id="install-go">+ Install app</button>
+    <button class="x" id="install-x" aria-label="Not now">×</button>
+  </section>
+  <section class="panel note" id="shared-note" hidden aria-live="polite">
+    <p id="shared-text"></p>
+    <button class="x" id="shared-x" aria-label="Close">×</button>
+  </section>
 
   <section class="panel addp" id="add-panel" hidden aria-labelledby="add-title">
     <div class="dayhead">
@@ -184,7 +223,7 @@ footer p { margin: 4px 0; }
     <div id="sync-box">
       <div class="eyebrow">Your iPhone and Mac</div>
       <p>Copy a link with your stations and favorite, then paste it into the app on your other device. With the same Apple ID, what you copy on one shows up to paste on the other.</p>
-      <div class="row"><button class="btn" id="sync-copy">Copy my stations</button></div>
+      <div class="row"><button class="btn" id="sync-copy">Copy my stations</button><button class="btn" id="sync-send">Send or show a code</button></div>
       <label for="sync-in" class="eyebrow">Paste from another device</label>
       <div class="row"><input id="sync-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the link here"><button class="btn" id="sync-load">Add these</button></div>
       <p class="status" id="sync-status" role="status"></p>
@@ -210,6 +249,7 @@ footer p { margin: 4px 0; }
             <input type="date" id="date" aria-label="Date">
             <button class="btn" id="next" aria-label="Next day">›</button>
             <button class="btn" id="today">Today</button>
+            <button class="btn" id="share-day">Share this day</button>
           </div>
         </div>
         <div class="dayhead"><div class="meta" id="day-meta"></div></div>
@@ -242,6 +282,33 @@ footer p { margin: 4px 0; }
   </footer>
 </div>
 
+<dialog class="sheet" id="share" aria-labelledby="share-title">
+  <div class="head"><h2 id="share-title">Share</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p id="share-intro"></p>
+  <div class="qr" id="share-qr"></div>
+  <p class="url" id="share-url"></p>
+  <div class="stack">
+    <button class="btn main" id="share-send">Send link</button>
+    <button class="btn" id="share-copy">Copy link</button>
+  </div>
+  <p class="status" id="share-status" role="status"></p>
+  <p id="share-foot"></p>
+</dialog>
+
+<dialog class="sheet" id="ios" aria-labelledby="ios-title">
+  <div class="head"><h2 id="ios-title">Add to Home Screen</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p>Apple doesn't let a website add itself, but it's three taps.</p>
+  <ol class="steps">
+    <li><span>1</span><div id="ios-1"></div></li>
+    <li><span>2</span><div>Scroll down and tap <b>Add to Home Screen</b> <i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></i>. Not in the list? Tap <b>View More</b> or <b>Edit Actions</b> at the bottom.</div></li>
+    <li><span>3</span><div>Tap <b>Add</b>. Open it from the new icon on your home screen. It works with no signal.</div></li>
+  </ol>
+  <div class="stack"><button class="btn main" data-close>Got it</button></div>
+</dialog>
+
+<script>// Copyright (c) 2009 Kazuhiko Arase
+// Licensed under the MIT license:
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,(function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1}))},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}((function(){return qrcode}));</script>
 <script>
 const STATIONS = [{"id":"9449424","name":"Cherry Point (Bellingham)","state":"WA","lat":48.8627,"lng":-122.7586,"msl":11.62,"mllw":6.34,"h":[["M2",2.375,22.4],["S2",0.584,50.2],["N2",0.499,354.7],["K1",2.654,283.1],["M4",0.02,158.5],["O1",1.493,260.5],["M6",0.01,59.4],["MK3",0.007,12.7],["S4",0.003,162.5],["MN4",0.007,120.0],["NU2",0.098,2.2],["MU2",0.052,268.0],["2N2",0.062,326.9],["OO1",0.102,325.7],["LAM2",0.033,56.7],["S1",0.095,24.9],["M1",0.069,309.3],["J1",0.141,321.4],["MM",0.043,141.5],["SSA",0.092,227.1],["SA",0.213,276.9],["RHO",0.052,253.7],["Q1",0.246,253.7],["T2",0.039,42.4],["R2",0.003,326.2],["2Q1",0.03,253.8],["P1",0.82,280.6],["2SM2",0.01,278.2],["M3",0.003,76.1],["L2",0.079,60.4],["2MK3",0.016,334.4],["K2",0.161,50.8],["M8",0.003,80.3],["MS4",0.01,164.0]]},{"id":"9449880","name":"Friday Harbor","state":"WA","lat":48.5453,"lng":-123.0125,"msl":8.4,"mllw":3.85,"h":[["M2",1.827,10.6],["S2",0.433,35.7],["N2",0.394,343.0],["K1",2.493,280.4],["M4",0.052,124.6],["O1",1.424,258.7],["M6",0.016,237.2],["MK3",0.039,27.5],["S4",0.007,157.0],["MN4",0.023,92.0],["NU2",0.079,350.1],["S6",0.003,255.9],["MU2",0.056,266.6],["2N2",0.043,309.4],["OO1",0.098,325.7],["LAM2",0.026,60.0],["S1",0.079,26.8],["M1",0.082,298.0],["J1",0.138,315.1],["MM",0.03,168.8],["SSA",0.072,227.5],["SA",0.249,274.5],["MSF",0.023,265.1],["MF",0.069,156.4],["RHO",0.043,245.9],["Q1",0.239,250.7],["T2",0.036,39.9],["R2",0.007,313.6],["2Q1",0.026,253.5],["P1",0.771,278.0],["2SM2",0.007,289.1],["M3",0.003,127.1],["L2",0.069,52.4],["2MK3",0.03,19.5],["K2",0.115,44.0],["M8",0.003,105.2],["MS4",0.033,134.0]]},{"id":"9447130","name":"Seattle","state":"WA","lat":47.6026,"lng":-122.3393,"msl":14.58,"mllw":7.94,"h":[["M2",3.487,10.8],["S2",0.879,36.8],["N2",0.702,341.1],["K1",2.736,276.8],["M4",0.069,200.7],["O1",1.506,254.6],["M6",0.03,312.8],["MK3",0.118,79.3],["S4",0.007,254.3],["MN4",0.03,172.7],["NU2",0.144,355.5],["MU2",0.112,238.9],["2N2",0.075,313.1],["OO1",0.102,330.2],["LAM2",0.066,49.9],["S1",0.069,45.0],["M1",0.079,304.1],["J1",0.141,313.4],["SSA",0.079,217.0],["SA",0.23,283.2],["MF",0.049,157.0],["RHO",0.049,245.0],["Q1",0.239,248.9],["T2",0.052,38.0],["R2",0.01,11.2],["2Q1",0.033,265.5],["P1",0.843,276.2],["2SM2",0.026,284.4],["M3",0.013,178.0],["L2",0.161,58.7],["2MK3",0.115,48.5],["K2",0.259,37.7],["M8",0.003,204.4],["MS4",0.039,229.3]]},{"id":"9446484","name":"Tacoma","state":"WA","lat":47.2667,"lng":-122.4133,"msl":7.46,"mllw":0.62,"h":[["M2",3.717,11.8],["S2",0.932,37.4],["N2",0.741,341.4],["K1",2.749,277.4],["M4",0.066,208.2],["O1",1.522,255.2],["M6",0.016,299.0],["MK3",0.125,74.8],["S4",0.007,270.0],["MN4",0.026,182.1],["NU2",0.157,356.2],["MU2",0.118,234.7],["2N2",0.085,309.3],["OO1",0.102,334.8],["LAM2",0.066,48.9],["S1",0.049,38.8],["M1",0.092,315.3],["J1",0.135,312.0],["SSA",0.069,218.2],["SA",0.2,281.0],["MF",0.085,139.0],["RHO",0.046,251.8],["Q1",0.246,249.8],["T2",0.056,34.8],["R2",0.007,47.7],["2Q1",0.03,258.4],["P1",0.85,277.3],["2SM2",0.026,283.7],["M3",0.023,344.5],["L2",0.164,55.3],["2MK3",0.115,43.2],["K2",0.276,38.7],["M8",0.003,243.9],["MS4",0.039,241.7]]},{"id":"9444900","name":"Port Townsend","state":"WA","lat":48.1112,"lng":-122.7597,"msl":8.35,"mllw":3.36,"h":[["M2",2.234,349.9],["S2",0.554,13.1],["N2",0.472,320.4],["K1",2.516,270.5],["M4",0.125,59.5],["O1",1.46,249.8],["M6",0.03,247.0],["MK3",0.089,332.4],["S4",0.01,93.7],["MN4",0.049,29.4],["NU2",0.092,332.2],["MU2",0.089,242.4],["2N2",0.052,292.0],["OO1",0.095,318.4],["LAM2",0.036,46.4],["S1",0.072,40.9],["M1",0.079,291.8],["J1",0.138,301.6],["MM",0.079,199.0],["SSA",0.062,209.9],["SA",0.259,282.6],["RHO",0.049,239.8],["Q1",0.243,241.7],["T2",0.036,13.6],["R2",0.007,342.1],["2Q1",0.03,251.0],["P1",0.791,269.7],["2SM2",0.013,292.4],["M3",0.013,100.3],["L2",0.092,46.9],["2MK3",0.062,341.3],["K2",0.167,16.7],["M8",0.007,188.4],["MS4",0.069,83.2]]},{"id":"9443090","name":"Neah Bay","state":"WA","lat":48.3707,"lng":-124.6016,"msl":6.32,"mllw":2.0,"h":[["M2",2.549,246.3],["S2",0.751,272.6],["N2",0.541,222.5],["K1",1.614,248.3],["M4",0.036,54.4],["O1",0.994,231.5],["M6",0.023,185.4],["MK3",0.052,325.0],["S4",0.007,61.2],["MN4",0.016,26.7],["NU2",0.105,226.4],["S6",0.003,91.0],["MU2",0.075,201.8],["2N2",0.062,197.8],["OO1",0.056,285.2],["LAM2",0.01,280.3],["S1",0.049,36.3],["M1",0.056,259.7],["J1",0.095,264.2],["SSA",0.056,193.9],["SA",0.4,684.0],["RHO",0.033,224.7],["Q1",0.177,223.3],["T2",0.043,264.6],["R2",0.007,283.3],["2Q1",0.023,224.7],["P1",0.505,246.5],["2SM2",0.003,10.0],["M3",0.003,82.1],["L2",0.046,270.1],["2MK3",0.03,322.6],["K2",0.19,266.1],["M8",0.003,174.6],["MS4",0.023,63.8]]},{"id":"9441102","name":"Westport","state":"WA","lat":46.9043,"lng":-124.1051,"msl":7.87,"mllw":3.0,"h":[["M2",3.232,240.8],["S2",0.886,271.3],["N2",0.666,217.9],["K1",1.394,244.0],["M4",0.085,210.0],["O1",0.85,228.4],["M6",0.056,19.9],["MK3",0.033,191.2],["S4",0.003,336.6],["MN4",0.033,195.2],["NU2",0.135,218.6],["S6",0.003,144.5],["MU2",0.052,240.8],["2N2",0.075,193.0],["OO1",0.046,278.0],["LAM2",0.03,230.0],["S1",0.036,31.3],["M1",0.046,268.2],["J1",0.072,259.9],["MM",0.079,171.2],["SA",0.413,289.6],["MF",0.089,190.3],["RHO",0.026,220.7],["Q1",0.148,222.4],["T2",0.046,277.6],["R2",0.016,210.1],["2Q1",0.016,233.7],["P1",0.43,239.9],["2SM2",0.016,80.7],["M3",0.003,264.1],["L2",0.098,243.1],["2MK3",0.013,108.8],["K2",0.236,264.3],["M8",0.013,11.3],["MS4",0.043,254.7]]},{"id":"9440910","name":"Toke Point","state":"WA","lat":46.7075,"lng":-123.9669,"msl":9.31,"mllw":4.52,"h":[["M2",3.199,250.6],["S2",0.869,279.5],["N2",0.646,226.3],["K1",1.394,249.0],["M4",0.049,295.3],["O1",0.85,233.3],["M6",0.02,32.9],["MK3",0.023,249.3],["S4",0.007,6.9],["MN4",0.016,263.4],["NU2",0.141,226.8],["S6",0.003,124.9],["MU2",0.03,215.4],["2N2",0.079,200.5],["OO1",0.046,286.0],["LAM2",0.026,273.0],["S1",0.026,43.2],["M1",0.043,272.2],["J1",0.079,264.1],["SA",0.518,286.7],["RHO",0.026,233.1],["Q1",0.148,230.0],["T2",0.049,269.8],["R2",0.007,227.2],["2Q1",0.02,230.8],["P1",0.433,246.8],["2SM2",0.003,141.9],["M3",0.007,54.7],["L2",0.089,266.2],["2MK3",0.013,169.3],["K2",0.233,275.3],["M8",0.003,277.6],["MS4",0.033,330.0]]},{"id":"9439040","name":"Astoria","state":"OR","lat":46.2073,"lng":-123.7683,"msl":6.74,"mllw":2.23,"h":[["M2",3.166,261.6],["S2",0.794,293.8],["N2",0.604,239.5],["K1",1.322,254.5],["M4",0.03,109.1],["O1",0.801,239.6],["M6",0.039,124.1],["MK3",0.082,113.3],["S4",0.01,160.0],["MN4",0.016,79.1],["NU2",0.128,240.9],["MU2",0.062,356.5],["2N2",0.059,214.0],["OO1",0.039,294.3],["LAM2",0.072,257.3],["S1",0.036,24.5],["M1",0.046,302.6],["J1",0.049,282.8],["SSA",0.148,183.0],["SA",0.371,308.7],["MF",0.085,187.9],["RHO",0.023,239.9],["Q1",0.138,240.0],["T2",0.052,296.4],["R2",0.007,356.4],["2Q1",0.016,253.7],["P1",0.367,251.4],["2SM2",0.033,121.5],["M3",0.013,15.4],["L2",0.151,267.4],["2MK3",0.102,91.4],["K2",0.246,283.4],["M8",0.003,231.4],["MS4",0.02,107.6]]},{"id":"9437540","name":"Garibaldi","state":"OR","lat":45.5545,"lng":-123.9189,"msl":8.49,"mllw":3.99,"h":[["M2",2.877,242.6],["S2",0.771,273.0],["N2",0.584,220.0],["K1",1.371,245.8],["M4",0.095,250.4],["O1",0.83,229.1],["M6",0.052,358.5],["MK3",0.039,247.6],["S4",0.007,354.4],["MN4",0.039,229.9],["NU2",0.121,221.8],["MU2",0.046,252.0],["2N2",0.062,195.3],["OO1",0.043,285.0],["LAM2",0.033,223.0],["S1",0.039,7.7],["M1",0.046,272.7],["J1",0.069,266.3],["SSA",0.046,198.0],["SA",0.364,286.2],["MF",0.085,183.4],["RHO",0.03,217.1],["Q1",0.141,223.6],["T2",0.049,266.1],["R2",0.007,184.9],["2Q1",0.016,226.9],["P1",0.423,242.1],["2SM2",0.013,72.4],["M3",0.007,227.9],["L2",0.085,241.4],["2MK3",0.013,308.6],["K2",0.197,265.5],["M8",0.007,15.9],["MS4",0.059,286.6]]},{"id":"9435380","name":"South Beach","state":"OR","lat":44.6254,"lng":-124.0449,"msl":9.02,"mllw":4.57,"h":[["M2",2.91,231.2],["S2",0.794,259.3],["N2",0.604,207.5],["K1",1.424,238.1],["M4",0.039,198.8],["O1",0.863,221.4],["M6",0.026,298.3],["MK3",0.01,196.9],["S4",0.003,349.7],["MN4",0.016,180.3],["NU2",0.121,210.4],["S6",0.003,123.6],["MU2",0.049,203.9],["2N2",0.069,182.5],["OO1",0.046,274.4],["LAM2",0.023,223.2],["S1",0.039,5.4],["M1",0.049,257.9],["J1",0.079,256.0],["SSA",0.089,234.0],["SA",0.4,285.9],["MF",0.082,183.0],["RHO",0.03,211.9],["Q1",0.151,214.2],["T2",0.049,251.7],["R2",0.007,213.6],["2Q1",0.016,214.4],["P1",0.44,233.9],["2SM2",0.007,54.2],["L2",0.072,235.9],["2MK3",0.007,349.0],["K2",0.21,250.6],["M8",0.007,260.4],["MS4",0.023,239.9]]},{"id":"9432780","name":"Charleston","state":"OR","lat":43.345,"lng":-124.322,"msl":7.84,"mllw":3.76,"h":[["M2",2.654,225.1],["S2",0.705,250.7],["N2",0.554,200.6],["K1",1.306,235.2],["M4",0.023,199.6],["O1",0.807,220.6],["M6",0.013,327.6],["MK3",0.013,190.8],["S4",0.007,347.6],["MN4",0.01,179.1],["NU2",0.112,203.5],["MU2",0.043,182.6],["2N2",0.062,174.2],["OO1",0.043,267.8],["LAM2",0.02,228.6],["S1",0.013,54.0],["M1",0.043,256.2],["J1",0.075,246.4],["SA",0.328,278.9],["RHO",0.026,214.7],["Q1",0.141,214.3],["T2",0.043,243.7],["R2",0.007,257.0],["2Q1",0.016,216.9],["P1",0.41,233.5],["2SM2",0.007,46.4],["M3",0.003,352.6],["L2",0.066,234.7],["2MK3",0.003,81.6],["K2",0.19,243.8],["M8",0.003,221.3],["MS4",0.013,248.1]]},{"id":"9431647","name":"Port Orford","state":"OR","lat":42.739,"lng":-124.4983,"msl":27.04,"mllw":23.11,"h":[["M2",2.441,216.5],["S2",0.646,239.0],["N2",0.512,190.7],["K1",1.404,230.9],["M4",0.003,215.5],["O1",0.863,214.6],["M6",0.003,3.7],["MK3",0.003,253.8],["S4",0.003,8.5],["MN4",0.003,166.3],["NU2",0.105,196.0],["MU2",0.052,158.2],["2N2",0.056,165.9],["OO1",0.049,262.2],["LAM2",0.02,244.3],["S1",0.033,354.0],["M1",0.052,240.6],["J1",0.085,242.8],["SA",0.289,274.0],["RHO",0.03,200.8],["Q1",0.154,206.5],["T2",0.036,231.5],["R2",0.003,305.7],["2Q1",0.016,201.9],["P1",0.433,227.4],["M3",0.003,336.6],["L2",0.056,240.6],["K2",0.171,232.7],["MS4",0.003,294.1]]},{"id":"9419750","name":"Crescent City","state":"CA","lat":41.7456,"lng":-124.1844,"msl":7.39,"mllw":3.69,"h":[["M2",2.349,211.0],["S2",0.6,231.7],["N2",0.499,185.2],["K1",1.283,227.8],["O1",0.794,212.6],["NU2",0.098,191.2],["MU2",0.052,154.0],["2N2",0.056,158.8],["OO1",0.046,255.0],["LAM2",0.016,230.9],["S1",0.026,4.3],["M1",0.039,242.5],["J1",0.072,240.0],["SSA",0.135,262.1],["SA",0.233,261.4],["MF",0.046,152.0],["RHO",0.03,206.7],["Q1",0.141,205.5],["T2",0.033,225.8],["R2",0.007,232.4],["2Q1",0.016,204.9],["P1",0.404,225.2],["L2",0.043,235.6],["K2",0.167,223.6]]},{"id":"9418767","name":"North Spit","state":"CA","lat":40.7669,"lng":-124.2173,"msl":18.25,"mllw":14.55,"h":[["M2",2.297,215.1],["S2",0.574,236.6],["N2",0.486,190.5],["K1",1.316,233.4],["M4",0.039,200.6],["O1",0.817,217.2],["M6",0.02,284.7],["MK3",0.02,197.5],["MN4",0.016,177.4],["NU2",0.095,194.5],["MU2",0.033,173.0],["2N2",0.056,164.2],["OO1",0.043,265.9],["LAM2",0.02,215.8],["S1",0.039,35.0],["M1",0.043,252.4],["J1",0.072,248.3],["SSA",0.125,264.1],["SA",0.213,255.0],["MF",0.046,149.0],["RHO",0.026,210.3],["Q1",0.144,211.3],["T2",0.033,235.8],["R2",0.007,237.5],["2Q1",0.016,216.4],["P1",0.413,231.2],["L2",0.052,225.2],["K2",0.154,228.3],["MS4",0.02,239.1]]},{"id":"9416841","name":"Arena Cove","state":"CA","lat":38.9146,"lng":-123.7111,"msl":32.07,"mllw":28.93,"h":[["M2",1.87,195.3],["S2",0.456,205.3],["N2",0.41,169.4],["K1",1.217,223.4],["M4",0.003,248.6],["O1",0.764,208.0],["S4",0.003,348.4],["MN4",0.003,219.1],["NU2",0.082,174.9],["MU2",0.046,133.1],["2N2",0.046,141.7],["OO1",0.039,250.5],["LAM2",0.013,228.7],["S1",0.043,327.9],["M1",0.046,228.7],["J1",0.072,236.3],["SSA",0.108,255.5],["SA",0.233,227.4],["RHO",0.026,199.6],["Q1",0.138,197.9],["T2",0.023,201.3],["R2",0.007,155.5],["2Q1",0.016,201.4],["P1",0.384,220.4],["2SM2",0.003,346.1],["M3",0.007,357.8],["L2",0.039,226.2],["2MK3",0.003,148.5],["K2",0.128,195.6],["MS4",0.003,261.4]]},{"id":"9415020","name":"Point Reyes","state":"CA","lat":37.9942,"lng":-122.9736,"msl":7.06,"mllw":3.96,"h":[["M2",1.804,190.4],["S2",0.449,196.3],["N2",0.397,164.1],["K1",1.257,219.9],["M4",0.003,259.1],["O1",0.771,204.1],["MK3",0.003,200.4],["S4",0.003,0.8],["MN4",0.003,236.7],["NU2",0.079,170.0],["S6",0.003,66.8],["MU2",0.043,124.5],["2N2",0.046,135.3],["OO1",0.039,249.8],["LAM2",0.01,221.1],["S1",0.052,316.3],["M1",0.043,227.2],["J1",0.075,233.8],["SSA",0.115,263.3],["SA",0.194,213.3],["RHO",0.026,198.4],["Q1",0.138,196.7],["T2",0.023,189.4],["R2",0.003,287.8],["2Q1",0.016,197.9],["P1",0.387,215.0],["2SM2",0.003,347.7],["M3",0.007,10.8],["L2",0.03,219.7],["2MK3",0.003,165.5],["K2",0.125,187.0]]},{"id":"9414290","name":"San Francisco","state":"CA","lat":37.8063,"lng":-122.4659,"msl":9.1,"mllw":5.98,"h":[["M2",1.89,208.2],["S2",0.449,216.2],["N2",0.4,183.2],["K1",1.214,225.4],["M4",0.072,136.8],["O1",0.755,208.4],["M6",0.007,7.3],["MK3",0.059,124.1],["MN4",0.026,112.0],["NU2",0.085,189.9],["MU2",0.023,100.2],["2N2",0.043,153.3],["OO1",0.039,260.0],["LAM2",0.023,214.3],["S1",0.023,282.6],["M1",0.036,237.5],["J1",0.062,244.3],["SSA",0.098,272.3],["SA",0.144,200.2],["MF",0.049,153.1],["RHO",0.03,200.0],["Q1",0.135,202.4],["T2",0.03,204.6],["R2",0.003,126.8],["2Q1",0.02,208.6],["P1",0.374,222.1],["2SM2",0.01,37.3],["M3",0.01,37.6],["L2",0.059,229.6],["2MK3",0.046,92.2],["K2",0.131,206.0],["M8",0.003,108.5],["MS4",0.033,149.0]]},{"id":"9414750","name":"Alameda","state":"CA","lat":37.772,"lng":-122.3003,"msl":6.78,"mllw":3.33,"h":[["M2",2.231,223.3],["S2",0.502,234.4],["N2",0.459,199.5],["K1",1.243,232.7],["M4",0.046,138.2],["O1",0.758,216.2],["M6",0.023,32.0],["MK3",0.059,105.3],["MN4",0.016,119.5],["NU2",0.105,205.2],["MU2",0.026,36.1],["2N2",0.049,173.9],["OO1",0.036,276.4],["LAM2",0.033,217.4],["S1",0.036,282.4],["M1",0.039,256.9],["J1",0.062,258.3],["SSA",0.095,272.5],["SA",0.131,187.8],["MF",0.059,153.2],["RHO",0.03,209.8],["Q1",0.135,211.3],["T2",0.033,219.7],["R2",0.007,68.3],["2Q1",0.016,215.2],["P1",0.384,230.1],["2SM2",0.016,42.8],["M3",0.01,121.9],["L2",0.095,236.7],["2MK3",0.069,72.4],["K2",0.154,222.2],["MS4",0.016,161.3]]},{"id":"9413450","name":"Monterey","state":"CA","lat":36.6089,"lng":-121.8914,"msl":6.21,"mllw":3.38,"h":[["M2",1.611,181.3],["S2",0.427,180.1],["N2",0.367,155.0],["K1",1.201,219.6],["M4",0.003,272.7],["O1",0.751,203.5],["S4",0.003,343.5],["MN4",0.003,233.4],["NU2",0.072,160.9],["MU2",0.043,114.7],["2N2",0.046,125.4],["OO1",0.036,246.4],["LAM2",0.01,213.6],["S1",0.026,317.1],["M1",0.043,224.9],["J1",0.072,232.3],["SSA",0.066,264.6],["SA",0.203,198.5],["MF",0.036,138.1],["RHO",0.023,197.0],["Q1",0.135,194.8],["T2",0.023,165.3],["R2",0.003,163.2],["2Q1",0.016,191.7],["P1",0.377,215.8],["2SM2",0.003,348.1],["M3",0.01,7.0],["L2",0.036,213.4],["2MK3",0.003,126.8],["K2",0.121,170.6],["MS4",0.003,264.0]]},{"id":"9412110","name":"Port San Luis","state":"CA","lat":35.1689,"lng":-120.7542,"msl":7.05,"mllw":4.25,"h":[["M2",1.614,168.2],["S2",0.489,163.8],["N2",0.371,143.6],["K1",1.171,214.8],["M4",0.007,274.8],["O1",0.732,198.9],["MK3",0.003,235.8],["S4",0.003,305.1],["MN4",0.003,217.9],["NU2",0.072,150.5],["S6",0.003,43.7],["MU2",0.046,103.4],["2N2",0.046,114.2],["OO1",0.036,247.7],["LAM2",0.01,181.6],["S1",0.023,326.7],["M1",0.043,230.2],["J1",0.069,227.0],["SA",0.23,190.6],["MF",0.026,129.3],["RHO",0.023,193.0],["Q1",0.131,191.5],["T2",0.03,150.9],["2Q1",0.016,194.4],["P1",0.371,212.2],["2SM2",0.007,352.3],["M3",0.01,0.9],["L2",0.026,169.2],["2MK3",0.003,216.9],["K2",0.144,156.4],["MS4",0.003,274.4]]},{"id":"9411340","name":"Santa Barbara","state":"CA","lat":34.4046,"lng":-119.6925,"msl":5.92,"mllw":3.14,"h":[["M2",1.634,156.4],["S2",0.581,150.8],["N2",0.384,133.2],["K1",1.161,212.4],["M4",0.007,288.8],["O1",0.735,197.2],["MK3",0.003,246.2],["S4",0.003,286.2],["MN4",0.003,239.9],["NU2",0.072,140.1],["S6",0.003,73.5],["MU2",0.049,94.8],["2N2",0.049,104.2],["OO1",0.036,241.2],["LAM2",0.007,177.7],["S1",0.023,307.9],["M1",0.039,220.7],["J1",0.069,226.2],["SA",0.239,176.0],["MF",0.02,158.4],["RHO",0.026,189.1],["Q1",0.135,189.4],["T2",0.033,139.5],["R2",0.007,113.3],["2Q1",0.013,185.6],["P1",0.367,207.5],["2SM2",0.007,336.3],["M3",0.01,1.8],["L2",0.02,167.2],["2MK3",0.003,146.8],["K2",0.167,143.1],["M8",0.003,295.0],["MS4",0.003,292.0]]},{"id":"9410840","name":"Santa Monica","state":"CA","lat":34.0083,"lng":-118.5,"msl":5.23,"mllw":2.44,"h":[["M2",1.667,146.8],["S2",0.663,143.1],["N2",0.394,125.3],["K1",1.122,208.9],["M4",0.007,284.3],["O1",0.715,193.5],["S4",0.007,270.2],["MN4",0.003,226.6],["NU2",0.075,132.2],["S6",0.003,30.6],["MU2",0.056,88.9],["2N2",0.049,97.9],["OO1",0.036,236.6],["LAM2",0.01,154.6],["S1",0.013,290.7],["M1",0.039,219.0],["J1",0.066,221.3],["SSA",0.039,265.5],["SA",0.246,177.9],["RHO",0.026,186.0],["Q1",0.128,185.6],["T2",0.043,129.4],["R2",0.003,120.4],["2Q1",0.016,182.1],["P1",0.351,205.3],["2SM2",0.007,347.5],["M3",0.01,349.7],["L2",0.026,155.3],["2MK3",0.003,133.0],["K2",0.187,135.3],["MS4",0.003,218.5]]},{"id":"9410660","name":"Los Angeles","state":"CA","lat":33.72,"lng":-118.272,"msl":6.65,"mllw":3.83,"h":[["M2",1.69,145.5],["S2",0.666,141.1],["N2",0.397,123.7],["K1",1.125,207.7],["O1",0.715,192.3],["NU2",0.075,130.2],["MU2",0.056,88.1],["2N2",0.049,95.1],["OO1",0.036,236.9],["LAM2",0.01,166.4],["S1",0.01,314.1],["M1",0.039,222.6],["J1",0.066,219.1],["SA",0.217,184.4],["RHO",0.026,182.1],["Q1",0.128,185.0],["T2",0.039,129.7],["R2",0.01,167.5],["2Q1",0.013,186.1],["P1",0.351,204.6],["M3",0.01,350.1],["L2",0.026,134.2],["K2",0.197,135.5]]},{"id":"9410230","name":"La Jolla","state":"CA","lat":32.8669,"lng":-117.2571,"msl":7.1,"mllw":4.37,"h":[["M2",1.64,142.0],["S2",0.669,138.6],["N2",0.384,121.7],["K1",1.089,207.0],["O1",0.699,191.8],["NU2",0.075,126.5],["MU2",0.056,85.4],["2N2",0.049,94.2],["OO1",0.033,244.2],["LAM2",0.01,141.5],["M1",0.036,221.0],["J1",0.066,221.0],["SSA",0.052,261.0],["SA",0.259,175.7],["RHO",0.023,180.6],["Q1",0.125,184.4],["T2",0.036,131.9],["R2",0.01,77.4],["2Q1",0.016,177.1],["P1",0.344,203.1],["M3",0.01,346.8],["L2",0.033,132.0],["K2",0.19,130.4]]},{"id":"9410170","name":"San Diego","state":"CA","lat":32.7156,"lng":-117.1767,"msl":6.73,"mllw":3.79,"h":[["M2",1.778,143.3],["S2",0.738,140.4],["N2",0.413,123.1],["K1",1.106,208.4],["M4",0.01,255.5],["O1",0.702,192.6],["M6",0.013,62.2],["MK3",0.007,215.5],["S4",0.003,230.2],["MN4",0.007,213.1],["NU2",0.082,129.7],["S6",0.003,68.1],["MU2",0.049,92.0],["2N2",0.052,95.4],["OO1",0.036,241.9],["LAM2",0.01,134.0],["S1",0.016,329.0],["M1",0.043,225.1],["J1",0.062,220.9],["SA",0.249,180.5],["RHO",0.026,184.9],["Q1",0.128,185.4],["T2",0.046,128.1],["R2",0.007,155.6],["2Q1",0.016,186.1],["P1",0.348,205.9],["2SM2",0.007,312.3],["M3",0.01,356.5],["L2",0.039,124.5],["2MK3",0.01,192.8],["K2",0.217,134.5],["MS4",0.007,203.2]]}];
 const CAN_ADD = true;
@@ -951,9 +1018,9 @@ function syncStatus(msg, err) {
 }
 
 async function copyStations() {
-  const ids = [...new Set([fav, ...mine.map((s) => s.id)].filter(Boolean))];
-  if (!ids.length) return syncStatus("Add a station or tap the star on one first.", true);
-  const link = `https://chromeo.github.io/west-coast-tides/#s=${ids.map((id) => (id === fav ? "*" : "") + id).join(",")}`;
+  const sl = stationsLink();
+  if (!sl) return syncStatus("Add a station or tap the star on one first.", true);
+  const { ids, link } = sl;
   try {
     await navigator.clipboard.writeText(link);
     syncStatus(`Copied ${ids.length} station${ids.length === 1 ? "" : "s"}. Now paste the link into the app on your other device.`);
@@ -1030,6 +1097,166 @@ $("add-panel").addEventListener("click", (e) => {
   else if (rm) removeStation(rm.dataset.remove);
 });
 
+// Sharing. Every link points at the installable app on GitHub Pages, even from the claude.ai copy.
+const APP_URL = "https://chromeo.github.io/west-coast-tides/";
+// Phones and tablets get the share sheet; computers copy (the Mac's share sheet can't paste a link).
+const touch = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+let shareLink = "", shareTitle = "", shareText = "";
+
+function qrSvg(text) {
+  try {
+    const q = qrcode(0, "L");
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  } catch {
+    return `<p class="status">Too much to fit in a code. Send the link instead.</p>`;
+  }
+}
+
+function openShare({ title, intro, link, text, foot, showUrl }) {
+  shareLink = link; shareTitle = title; shareText = text;
+  $("share-title").textContent = title;
+  $("share-intro").textContent = intro;
+  $("share-qr").innerHTML = qrSvg(link);
+  $("share-url").textContent = showUrl ? link : "";
+  $("share-url").hidden = !showUrl;
+  $("share-send").textContent = touch() ? "Send link" : "Copy link to send";
+  $("share-copy").textContent = "Copy link";
+  $("share-status").textContent = "";
+  $("share-foot").textContent = foot || "";
+  $("share").showModal();
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+$("share-send").addEventListener("click", async () => {
+  if (touch() && navigator.share) {
+    try { await navigator.share({ title: shareTitle, text: shareText, url: shareLink }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }
+  }
+  $("share-status").textContent = (await copyText(shareLink))
+    ? "Link copied. Paste it into a text or email."
+    : "Couldn't copy. Press and hold the link above to copy it.";
+  if (!$("share-url").textContent) { $("share-url").textContent = shareLink; $("share-url").hidden = false; }
+});
+$("share-copy").addEventListener("click", async () => {
+  if (await copyText(shareLink)) {
+    $("share-copy").textContent = "Copied";
+    setTimeout(() => ($("share-copy").textContent = "Copy link"), 1400);
+  } else {
+    $("share-url").textContent = shareLink; $("share-url").hidden = false;
+    $("share-status").textContent = "Press and hold the link above to copy it.";
+  }
+});
+for (const d of document.querySelectorAll("dialog.sheet")) {
+  d.addEventListener("click", (e) => { if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+}
+
+const ADD_TIP = "On an iPhone, open it in Safari, tap Share, then Add to Home Screen.";
+$("share-app").addEventListener("click", () => openShare({
+  title: "Share this app",
+  intro: "Standing next to them? Have them point their phone camera at this code.",
+  link: APP_URL,
+  text: `Tide predictions for NOAA stations, works with no signal. ${ADD_TIP}`,
+  foot: `To put it on an iPhone home screen: open the link in Safari, tap Share, then Add to Home Screen.`,
+  showUrl: true,
+}));
+
+// A day at a station: #d=<station id>,<yyyy-mm-dd>. Opens that station on that day.
+$("share-day").addEventListener("click", () => {
+  const when = F.day.format(dayRange(day)[0] + 12 * HOUR);
+  openShare({
+    title: "Share this day",
+    intro: `Opens ${st.name} on ${when}, with the tide curve and times. Or have them scan the code off your screen.`,
+    link: `${APP_URL}#d=${encodeURIComponent(st.id)},${iso(day)}`,
+    text: `Tides at ${st.name}, ${when}:`,
+  });
+});
+
+function stationsLink() {
+  const ids = [...new Set([fav, ...mine.map((s) => s.id)].filter(Boolean))];
+  return ids.length ? { ids, link: `${APP_URL}#s=${ids.map((id) => (id === fav ? "*" : "") + id).join(",")}` } : null;
+}
+$("sync-send").addEventListener("click", () => {
+  const sl = stationsLink();
+  if (!sl) return syncStatus("Add a station or tap the star on one first.", true);
+  openShare({
+    title: "Send my stations",
+    intro: `Adds your ${sl.ids.length} station${sl.ids.length === 1 ? "" : "s"} and favorite on another phone. Scan it with the other phone's camera, or send it.`,
+    link: sl.link,
+    text: "My tide stations:",
+    foot: "It adds stations and never removes any. On an iPhone a link opens in Safari, so to get them into the home-screen app, copy the link and paste it under Paste from another device.",
+  });
+});
+
+function sharedNote(html) {
+  $("shared-text").innerHTML = html;
+  $("shared-note").hidden = false;
+}
+$("shared-x").addEventListener("click", () => ($("shared-note").hidden = true));
+
+async function openSharedDay(hash) {
+  const [rawId, date] = decodeURIComponent(hash.slice(3)).split(",");
+  const id = (rawId || "").replace(/[^A-Za-z0-9]/g, "");
+  const [y, m, d] = (date || "").split("-").map(Number);
+  if (!id) return;
+  if (!findStation(id)) {
+    if (!CAN_ADD) return sharedNote(`That station isn't in this copy. <a href="${APP_URL}#d=${esc(id)},${esc(date || "")}" target="_blank" rel="noopener">Open the link in the app</a>.`);
+    sharedNote("Downloading the shared station from NOAA…");
+    const cat = await loadCatalog();
+    const r = cat?.find((x) => x[0] === id);
+    try {
+      if (!r) throw new Error("unknown");
+      const rec = await fetchStation(r);
+      mine = [rec, ...mine.filter((s) => s.id !== id)];
+      store.set("tide-mine", JSON.stringify(mine));
+      fillStations();
+      renderMine();
+    } catch {
+      return sharedNote("Couldn't download the shared station. Check your connection and open the link again.");
+    }
+  }
+  setStation(id);
+  if (y && m && d) setDay({ y, m, d });
+  const when = F.day.format(dayRange(day)[0] + 12 * HOUR);
+  sharedNote(`Showing the shared day: <b>${esc(st.name)}</b>, ${esc(when)}. <a href="#" id="shared-today">Back to today</a>`);
+  $("shared-today").addEventListener("click", (e) => { e.preventDefault(); setDay(zParts(Date.now())); $("shared-note").hidden = true; });
+}
+
+// "Use it like an app": only on the GitHub Pages site (it has the manifest), never once installed.
+// Android and Chrome/Edge hand over a one-tap install prompt; iPhone gets the steps, since Apple
+// gives websites no way to add themselves.
+let installPrompt = null;
+const installed = () => !!(window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone);
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function showInstall() {
+  const can = document.querySelector('link[rel="manifest"]') && !installed() && store.get("tide-install-no") !== "1" && (isIOS() || installPrompt);
+  $("install").hidden = !can;
+  $("install-go").textContent = isIOS() ? "+ Add to Home Screen" : "+ Install app";
+}
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; showInstall(); });
+window.addEventListener("appinstalled", () => { installPrompt = null; showInstall(); });
+const SHARE_ICO = `<i class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></i>`;
+const MORE_ICO = `<i class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></i>`;
+$("install-go").addEventListener("click", async () => {
+  if (isIOS()) {
+    const safari = !/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+    $("ios-1").innerHTML = safari
+      ? `Tap the Share button ${SHARE_ICO} at the bottom of Safari. Don't see it? Tap ${MORE_ICO} first, then Share.`
+      : `Tap the Share button ${SHARE_ICO} next to the address bar.`;
+    return $("ios").showModal();
+  }
+  const p = installPrompt;
+  installPrompt = null; // the prompt works once
+  showInstall();
+  await p?.prompt();
+});
+$("install-x").addEventListener("click", () => { store.set("tide-install-no", "1"); $("install").hidden = true; });
+showInstall();
+
 // Light/dark: Auto follows the device (or the viewer's own theme setting).
 const hostTheme = document.documentElement.dataset.theme || "";
 let mode = ["light", "dark"].includes(store.get("tide-mode")) ? store.get("tide-mode") : "auto";
@@ -1059,6 +1286,17 @@ if (CAN_ADD && location.hash.startsWith("#s=")) {
   $("sync-box").scrollIntoView();
   importStations(link);
 }
+if (location.hash.startsWith("#d=")) {
+  const link = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  openSharedDay(link);
+}
+window.addEventListener("hashchange", () => {
+  if (!location.hash.startsWith("#d=")) return;
+  const link = location.hash;
+  history.replaceState(null, "", location.pathname + location.search);
+  openSharedDay(link);
+});
 
 $("station").addEventListener("change", (e) => setStation(e.target.value));
 $("map").addEventListener("click", (e) => { const id = e.target.closest(".dot")?.dataset.id; if (id) setStation(id); });
