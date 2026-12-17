@@ -39,7 +39,8 @@ data = [dict(id=s["id"], name=s["name"], state=s["state"], lat=round(s["lat"], 4
              msl=s["msl"], mllw=s["mllw"], h=[[c[0], c[1], c[2]] for c in s["h"]]) for s in st]
 out = (page.replace("/*PALETTES*/", "\n".join(css))
            .replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
-           .replace("/*TIDE*/", tide))
+           .replace("/*TIDE*/", tide)
+           .replace("/*QR*/", open("vendor/qrcode.min.js").read()))
 # The claude.ai copy can't reach NOAA, so it doesn't offer adding stations.
 open("west-coast-tides.html", "w").write(out.replace("/*CAN_ADD*/", "false"))
 print("wrote west-coast-tides.html", len(out), "bytes")
